@@ -42,7 +42,7 @@ struct FuncDesc {
     const uint8_t *param_nonnull; /* optional: per parameter, a ref known non-null */
 };
 
-enum class RegVerifyError : uint8_t {
+enum class VerifyError : uint8_t {
     ok,
     bad_header,       /* inconsistent descriptor (null arrays, untyped register, ...) */
     limits,           /* function too large to verify within the budget */
@@ -60,18 +60,18 @@ enum class RegVerifyError : uint8_t {
     null_deref,       /* a ref used as an object is not proven non-null */
 };
 
-struct RegVerifyResult {
-    RegVerifyError error;
+struct VerifyResult {
+    VerifyError error;
     size_t pc;        /* word index of the offending instruction */
-    bool ok() const { return error == RegVerifyError::ok; }
+    bool ok() const { return error == VerifyError::ok; }
 };
 
-const char *verify_error_name(RegVerifyError e);
+const char *verify_error_name(VerifyError e);
 
 #define REG_VERIFY_MAX_WORDS (1u << 26)
 /* the dataflow state memory (jump targets x ref registers) is capped */
 #define REG_VERIFY_MAX_STATE_BYTES (64u << 20)
 
-RegVerifyResult reg_verify(const FuncDesc &d, const RegAllocator &al);
+VerifyResult verify_function(const FuncDesc &d, const RegAllocator &al);
 
 #endif /* REGVERIFY_H */

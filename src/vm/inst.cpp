@@ -16,7 +16,7 @@ static int header_regs(InstClass c)
     }
 }
 
-uint32_t reg_decode(const uint32_t *words, size_t avail, Inst *out)
+uint32_t inst_decode(const uint32_t *words, size_t avail, Inst *out)
 {
     if (avail == 0)
         return 0;
@@ -130,7 +130,7 @@ uint32_t reg_decode(const uint32_t *words, size_t avail, Inst *out)
     return len;
 }
 
-uint32_t reg_encode(uint32_t *out, IROp op, bool wide, uint32_t a, uint32_t b,
+uint32_t inst_encode(uint32_t *out, IROp op, bool wide, uint32_t a, uint32_t b,
                     uint32_t c, int32_t imm_or_offset, uint32_t k,
                     uint32_t callee, uint32_t thisreg,
                     const uint32_t *args, uint32_t argc)

@@ -41,7 +41,7 @@ struct Built {
         fwrite(words, 4, nwords, fp);
         fclose(fp);
     }
-    RegVerifyResult verify(const uint32_t *w = NULL, size_t n = 0)
+    VerifyResult verify(const uint32_t *w = NULL, size_t n = 0)
     {
         FuncDesc d;
         d.code = w ? w : words;
@@ -52,7 +52,7 @@ struct Built {
         d.nconsts = f.nconsts;
         d.nparams = nparams;
         d.param_nonnull = use_nonnull ? nonnull : NULL;
-        return reg_verify(d, ir_default_allocator);
+        return verify_function(d, ir_default_allocator);
     }
 };
 
@@ -86,36 +86,36 @@ static void test_valid_and_structure(void)
     CHECK(b.verify().ok());
 
     /* the loop exit lands on the ret: cutting it off leaves a jump past the end; an extra tail word is not an instruction */
-    CHECK(b.verify(b.words, b.nwords - 1).error == RegVerifyError::jump_target);
+    CHECK(b.verify(b.words, b.nwords - 1).error == VerifyError::jump_target);
     uint32_t *w = (uint32_t *)malloc((b.nwords + 1) * 4);
     memcpy(w, b.words, b.nwords * 4);
     w[b.nwords] = 0xffffu;
-    CHECK(b.verify(w, b.nwords + 1).error == RegVerifyError::decode);
+    CHECK(b.verify(w, b.nwords + 1).error == VerifyError::decode);
 
     /* register out of range: patch the C operand of add_i32 (word 7) */
     memcpy(w, b.words, b.nwords * 4);
     w[7] = 9;
-    CHECK(b.verify(w, b.nwords).error == RegVerifyError::operand_range);
+    CHECK(b.verify(w, b.nwords).error == VerifyError::operand_range);
 
     /* a jump into the middle of a 2-word instruction */
     memcpy(w, b.words, b.nwords * 4);
     w[11] = (uint32_t)(int32_t)(-5);           /* jmp -> word 7: second word of add */
-    RegVerifyResult r = b.verify(w, b.nwords);
-    CHECK(r.error == RegVerifyError::jump_target);
+    VerifyResult r = b.verify(w, b.nwords);
+    CHECK(r.error == VerifyError::jump_target);
     w[11] = 1000;                              /* far outside */
-    CHECK(b.verify(w, b.nwords).error == RegVerifyError::jump_target);
+    CHECK(b.verify(w, b.nwords).error == VerifyError::jump_target);
     w[11] = (uint32_t)(int32_t)(-100000);
-    CHECK(b.verify(w, b.nwords).error == RegVerifyError::jump_target);
+    CHECK(b.verify(w, b.nwords).error == VerifyError::jump_target);
 
     /* code with no terminator falls off the end */
-    CHECK(b.verify(b.words, b.nwords - 1).error == RegVerifyError::jump_target);
+    CHECK(b.verify(b.words, b.nwords - 1).error == VerifyError::jump_target);
     uint32_t nop[2];
-    uint32_t k = reg_encode(nop, IROp::nop, false, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
+    uint32_t k = inst_encode(nop, IROp::nop, false, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
     CHECK(k == 1);
     FuncDesc d;
     memset(&d, 0, sizeof(d));
     d.code = nop; d.ncode = 1;
-    CHECK(reg_verify(d, ir_default_allocator).error == RegVerifyError::fall_off_end);
+    CHECK(verify_function(d, ir_default_allocator).error == VerifyError::fall_off_end);
     free(w);
 }
 
@@ -131,7 +131,7 @@ static void test_types_consts_calls(void)
     uint32_t w[8];
     memcpy(w, b.words, b.nwords * 4);
     w[1] = x;                                  /* C operand now an f64 register */
-    CHECK(b.verify(w, b.nwords).error == RegVerifyError::operand_type);
+    CHECK(b.verify(w, b.nwords).error == VerifyError::operand_type);
 
     /* constants: out of range and wrong kind */
     Built k;
@@ -143,9 +143,9 @@ static void test_types_consts_calls(void)
     uint32_t w2[8];
     memcpy(w2, k.words, k.nwords * 4);
     w2[1] = 5;
-    CHECK(k.verify(w2, k.nwords).error == RegVerifyError::const_range);
+    CHECK(k.verify(w2, k.nwords).error == VerifyError::const_range);
     k.kinds[0] = ConstKind::atom;
-    CHECK(k.verify().error == RegVerifyError::const_kind);
+    CHECK(k.verify().error == VerifyError::const_kind);
 
     /* inline cache word must be zero; wide forms must be needed */
     Built g;
@@ -157,14 +157,14 @@ static void test_types_consts_calls(void)
     uint32_t w3[8];
     memcpy(w3, g.words, g.nwords * 4);
     w3[2] = 1;
-    CHECK(g.verify(w3, g.nwords).error == RegVerifyError::ic_nonzero);
+    CHECK(g.verify(w3, g.nwords).error == VerifyError::ic_nonzero);
     uint32_t wide[8];
-    uint32_t n = reg_encode(wide, IROp::ret_any, true, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
+    uint32_t n = inst_encode(wide, IROp::ret_any, true, 0, 0, 0, 0, 0, 0, 0, NULL, 0);
     FuncDesc d;
     memset(&d, 0, sizeof(d));
     IRType t[1] = { IRType::any };
     d.code = wide; d.ncode = n; d.reg_types = t; d.nregs = 1;
-    CHECK(reg_verify(d, ir_default_allocator).error == RegVerifyError::noncanonical);
+    CHECK(verify_function(d, ir_default_allocator).error == VerifyError::noncanonical);
 
     /* calls: any registers only, and a direct call takes any type */
     Built cl;
@@ -179,7 +179,7 @@ static void test_types_consts_calls(void)
     uint32_t cw[16];
     memcpy(cw, cl.words, cl.nwords * 4);
     cw[2] = (cw[2] & ~0xffu) | ty;             /* argument of the plain call: i32 */
-    CHECK(cl.verify(cw, cl.nwords).error == RegVerifyError::call_operand);
+    CHECK(cl.verify(cw, cl.nwords).error == VerifyError::call_operand);
 }
 
 static void test_null_flow(void)
@@ -193,7 +193,7 @@ static void test_null_flow(void)
         b.f.emit_k(IROp::getf_i32, v, o, fk);
         b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
-        CHECK(b.verify().error == RegVerifyError::null_deref);
+        CHECK(b.verify().error == VerifyError::null_deref);
         b.use_nonnull = true;
         b.nonnull[0] = 1;                      /* the caller guarantees it */
         CHECK(b.verify().ok());
@@ -229,7 +229,7 @@ static void test_null_flow(void)
         b.f.emit_k(IROp::getf_i32, v, o, fk);
         b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
-        CHECK(b.verify().error == RegVerifyError::null_deref);
+        CHECK(b.verify().error == VerifyError::null_deref);
     }
     /* new_inst is non-null; ld_null_ref and getf_ref results are not */
     {
@@ -242,8 +242,8 @@ static void test_null_flow(void)
         b.f.emit_k(IROp::getf_i32, v, p, fk);            /* rejected */
         b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
-        RegVerifyResult r = b.verify();
-        CHECK(r.error == RegVerifyError::null_deref && r.pc == 6);
+        VerifyResult r = b.verify();
+        CHECK(r.error == VerifyError::null_deref && r.pc == 6);
     }
     /* take empties the source, mov copies the fact */
     {
@@ -258,8 +258,8 @@ static void test_null_flow(void)
         b.f.emit_k(IROp::getf_i32, v, o, fk);            /* o was taken */
         b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
-        RegVerifyResult r = b.verify();
-        CHECK(r.error == RegVerifyError::null_deref);
+        VerifyResult r = b.verify();
+        CHECK(r.error == VerifyError::null_deref);
     }
     /* a join where only one path proved non-null, and a loop */
     {
@@ -274,7 +274,7 @@ static void test_null_flow(void)
         b.f.emit_k(IROp::getf_i32, v, o, fk);
         b.f.emit(IROp::ret_i32, v);
         CHECK(b.build());
-        CHECK(b.verify().error == RegVerifyError::null_deref);
+        CHECK(b.verify().error == VerifyError::null_deref);
     }
     {
         Built b;
@@ -330,7 +330,7 @@ static void test_mutation(void)
         }
         seed = seed * 1664525u + 1013904223u;
         size_t n = (seed % 8 == 0) ? (seed >> 4) % (b.nwords + 1) : b.nwords;
-        RegVerifyResult r = b.verify(w, n);
+        VerifyResult r = b.verify(w, n);
         if (r.ok())
             accepted++;
     }

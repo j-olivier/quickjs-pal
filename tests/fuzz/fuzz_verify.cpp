@@ -58,7 +58,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     d.reg_types = types; d.nregs = nregs;
     d.const_kinds = kinds; d.nconsts = nconsts;
     d.nparams = nparams; d.param_nonnull = nonnull;
-    RegVerifyResult r = reg_verify(d, al);
+    VerifyResult r = verify_function(d, al);
 
     if (r.ok()) {
         /* independent re-derivation of what the interpreter relies on */
@@ -67,7 +67,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         uint16_t last = 0;
         while (pc < nwords) {
             Inst in;
-            uint32_t n = reg_decode(code + pc, nwords - pc, &in);
+            uint32_t n = inst_decode(code + pc, nwords - pc, &in);
             REQUIRE(n != 0);
             start[pc] = 1;
             const RegOpInfo &oi = op_table[in.op];
@@ -96,7 +96,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         pc = 0;
         while (pc < nwords) {
             Inst in;
-            uint32_t n = reg_decode(code + pc, nwords - pc, &in);
+            uint32_t n = inst_decode(code + pc, nwords - pc, &in);
             if (op_table[in.op].flags & RF_BRANCH) {
                 int64_t t = (int64_t)pc + n + in.imm;
                 REQUIRE(t >= 0 && (uint64_t)t < nwords && start[t]);

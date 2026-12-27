@@ -355,7 +355,7 @@ bool IRFunc::encode(uint32_t **words_out, uint32_t *nwords_out)
             uint32_t next = pos[i + 1];
             off = (int32_t)((int64_t)pos[label_pos[in.label]] - (int64_t)next);
         }
-        uint32_t n = reg_encode(out + pos[i], (IROp)in.op, wide[i] != 0,
+        uint32_t n = inst_encode(out + pos[i], (IROp)in.op, wide[i] != 0,
                                 reg_or_zero(in.a), reg_or_zero(in.b), reg_or_zero(in.c),
                                 oi.cls == InstClass::RI || oi.cls == InstClass::RRI ? in.imm : off,
                                 reg_or_zero(in.k), in.callee == IR_NO_REG ? 0 : in.callee,

@@ -284,7 +284,7 @@ added **only to the register VM** (16 bit opcodes, no pressure), and the stack
 VM sees them through one generic `check_type`-like opcode or not at all.
 In practice this means classes and `TypedList` are reachable only when running
 with the register VM, which is also where direct IR emission is heading. The
-type pass for composite types runs on the register IR (`regtype`), not on the
+type pass for composite types runs on the register IR (`typeprop`), not on the
 stack bytecode (`types.cpp`).
 
 ## 8. Interaction with other features

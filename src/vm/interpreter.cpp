@@ -3,7 +3,7 @@
  *
  * A bytecode function is converted on its first call: the stack bytecode goes
  * through stack2reg(), the register code is encoded and checked by
- * reg_verify(), then predecoded into fixed-size instructions. The result is
+ * verify_function(), then predecoded into fixed-size instructions. The result is
  * cached in JSFunctionBytecode::vm_code. A function the converter cannot
  * handle is marked unsupported and keeps running on the stack interpreter.
  *
@@ -325,7 +325,7 @@ static JSVMCode *js_vm_predecode(JSRuntime *rt, const IRFunc &f,
     for (pos = 0; pos <= nwords; pos++)
         wordidx[pos] = 0xffffffffu;
     for (pos = 0; pos < nwords;) {
-        n = reg_decode(words + pos, nwords - pos, &in);
+        n = inst_decode(words + pos, nwords - pos, &in);
         if (!n)
             goto done;
         wordidx[pos] = ninsts++;
@@ -360,7 +360,7 @@ static JSVMCode *js_vm_predecode(JSRuntime *rt, const IRFunc &f,
         for (pos = 0; pos < nwords; idx++) {
             RXInst *x = &rc->insts[idx];
             uint64_t payload = 0;
-            n = reg_decode(words + pos, nwords - pos, &in);
+            n = inst_decode(words + pos, nwords - pos, &in);
             if (!n)
                 goto done;
             x->op = in.op;
@@ -860,7 +860,7 @@ static void js_vm_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
         d.const_kinds = kinds;
         d.nconsts = f.nconsts;
         d.nparams = res.nparams;
-        RegVerifyResult vr = reg_verify(d, al);
+        VerifyResult vr = verify_function(d, al);
         if (!vr.ok()) {
                 if (rt->dump_ir)
                     jspal_printf(rt->pal, "--- verify: %s at word %u\n", verify_error_name(vr.error), (unsigned)vr.pc);

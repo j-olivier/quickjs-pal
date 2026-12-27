@@ -14,7 +14,7 @@ static bool disasm_all(const uint32_t *w, uint32_t n, char *out, size_t size)
     out[0] = 0;
     while (pc < n) {
         Inst in;
-        uint32_t k = reg_decode(w + pc, n - pc, &in);
+        uint32_t k = inst_decode(w + pc, n - pc, &in);
         if (!k)
             return false;
         char line[256];
@@ -190,46 +190,46 @@ static void test_decoder_hardening(void)
     uint32_t w[8];
 
     /* every prefix of a valid instruction is rejected, never over-read */
-    uint32_t n = reg_encode(w, IROp::jlt_i32, false, 1, 2, 0, -3, 0, 0, 0, NULL, 0);
+    uint32_t n = inst_encode(w, IROp::jlt_i32, false, 1, 2, 0, -3, 0, 0, 0, NULL, 0);
     CHECK(n == 2);
-    CHECK(reg_decode(w, 2, &in) == 2 && in.imm == -3 && in.a == 1 && in.b == 2);
-    CHECK(reg_decode(w, 1, &in) == 0);
-    CHECK(reg_decode(w, 0, &in) == 0);
+    CHECK(inst_decode(w, 2, &in) == 2 && in.imm == -3 && in.a == 1 && in.b == 2);
+    CHECK(inst_decode(w, 1, &in) == 0);
+    CHECK(inst_decode(w, 0, &in) == 0);
 
     /* undefined opcode */
     w[0] = (uint32_t)IROp::count;
-    CHECK(reg_decode(w, 1, &in) == 0);
+    CHECK(inst_decode(w, 1, &in) == 0);
     w[0] = 0x7fff;
-    CHECK(reg_decode(w, 1, &in) == 0);
+    CHECK(inst_decode(w, 1, &in) == 0);
 
     /* reserved bits: B on a one-register class, A on nop, wide on jmp */
     w[0] = (uint32_t)IROp::ret_i32 | (1u << 16) | (1u << 24);
-    CHECK(reg_decode(w, 1, &in) == 0);
+    CHECK(inst_decode(w, 1, &in) == 0);
     w[0] = (uint32_t)IROp::nop | (1u << 16);
-    CHECK(reg_decode(w, 1, &in) == 0);
+    CHECK(inst_decode(w, 1, &in) == 0);
     w[0] = (uint32_t)IROp::jmp | REG_OP_WIDE; w[1] = 0; w[2] = 0;
-    CHECK(reg_decode(w, 3, &in) == 0);
+    CHECK(inst_decode(w, 3, &in) == 0);
 
     /* narrow C word with bits above 8 */
-    n = reg_encode(w, IROp::add_i32, false, 1, 2, 3, 0, 0, 0, 0, NULL, 0);
-    CHECK(reg_decode(w, n, &in) == n);
+    n = inst_encode(w, IROp::add_i32, false, 1, 2, 3, 0, 0, 0, 0, NULL, 0);
+    CHECK(inst_decode(w, n, &in) == n);
     w[1] = 0x100;
-    CHECK(reg_decode(w, n, &in) == 0);
+    CHECK(inst_decode(w, n, &in) == 0);
 
     /* call: this register only for callm, padding of the last argument word */
     uint32_t args[2] = { 3, 4 };
-    n = reg_encode(w, IROp::call, false, 1, 0, 0, 0, 0, 2, 0, args, 2);
-    CHECK(reg_decode(w, n, &in) == n && in.argc == 2 && inst_arg(in, 1) == 4);
+    n = inst_encode(w, IROp::call, false, 1, 0, 0, 0, 0, 2, 0, args, 2);
+    CHECK(inst_decode(w, n, &in) == n && in.argc == 2 && inst_arg(in, 1) == 4);
     w[1] |= 1u << 8;                           /* this register on a plain call */
-    CHECK(reg_decode(w, n, &in) == 0);
+    CHECK(inst_decode(w, n, &in) == 0);
     w[1] &= ~(1u << 8);
     w[2] |= 7u << 16;                          /* nonzero padding */
-    CHECK(reg_decode(w, n, &in) == 0);
+    CHECK(inst_decode(w, n, &in) == 0);
 
     /* argc larger than the words available */
-    n = reg_encode(w, IROp::call, false, 1, 0, 0, 0, 0, 2, 0, args, 2);
+    n = inst_encode(w, IROp::call, false, 1, 0, 0, 0, 0, 2, 0, args, 2);
     w[0] = (w[0] & 0x00ffffffu) | (200u << 24);
-    CHECK(reg_decode(w, n, &in) == 0);
+    CHECK(inst_decode(w, n, &in) == 0);
 }
 
 int main(void)

@@ -115,4 +115,4 @@ throws(TypeError, function() { t.add("a", 1); }, "string argument");
 throws(TypeError, function() { t.add(1.5, 1); }, "fractional argument");
 assert(t.add(3.0, 4), 7, "integral float argument");
 throws(TypeError, function() { t.sum(undefined); }, "undefined argument");
-console.log("regtype OK");
+console.log("typepass OK");

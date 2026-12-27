@@ -6,24 +6,24 @@
 #include "vm/verify.h"
 #include "vm/inst.h"
 
-const char *verify_error_name(RegVerifyError e)
+const char *verify_error_name(VerifyError e)
 {
     switch (e) {
-    case RegVerifyError::ok:           return "ok";
-    case RegVerifyError::bad_header:   return "bad function descriptor";
-    case RegVerifyError::limits:       return "function too large";
-    case RegVerifyError::memory:       return "out of memory";
-    case RegVerifyError::decode:       return "malformed instruction";
-    case RegVerifyError::noncanonical: return "non-canonical wide instruction";
-    case RegVerifyError::operand_range: return "register out of range";
-    case RegVerifyError::operand_type: return "register type mismatch";
-    case RegVerifyError::const_range:  return "constant index out of range";
-    case RegVerifyError::const_kind:   return "constant of the wrong kind";
-    case RegVerifyError::call_operand: return "bad call operand";
-    case RegVerifyError::ic_nonzero:   return "inline cache word not zero";
-    case RegVerifyError::jump_target:  return "jump target is not an instruction";
-    case RegVerifyError::fall_off_end: return "code can fall off the end";
-    case RegVerifyError::null_deref:   return "possible null dereference";
+    case VerifyError::ok:           return "ok";
+    case VerifyError::bad_header:   return "bad function descriptor";
+    case VerifyError::limits:       return "function too large";
+    case VerifyError::memory:       return "out of memory";
+    case VerifyError::decode:       return "malformed instruction";
+    case VerifyError::noncanonical: return "non-canonical wide instruction";
+    case VerifyError::operand_range: return "register out of range";
+    case VerifyError::operand_type: return "register type mismatch";
+    case VerifyError::const_range:  return "constant index out of range";
+    case VerifyError::const_kind:   return "constant of the wrong kind";
+    case VerifyError::call_operand: return "bad call operand";
+    case VerifyError::ic_nonzero:   return "inline cache word not zero";
+    case VerifyError::jump_target:  return "jump target is not an instruction";
+    case VerifyError::fall_off_end: return "code can fall off the end";
+    case VerifyError::null_deref:   return "possible null dereference";
     }
     return "?";
 }
@@ -42,11 +42,11 @@ struct Verifier {
     uint8_t *queued = NULL;
     uint32_t *work = NULL;
     size_t nbm;
-    RegVerifyResult res;
+    VerifyResult res;
 
     Verifier(const FuncDesc &desc, const RegAllocator &a) : d(desc), al(a)
     {
-        res.error = RegVerifyError::ok;
+        res.error = VerifyError::ok;
         res.pc = 0;
         nbm = 0;
     }
@@ -66,9 +66,9 @@ struct Verifier {
             memset(p, 0, bytes ? bytes : 1);
         return p;
     }
-    bool err(RegVerifyError e, size_t pc)
+    bool err(VerifyError e, size_t pc)
     {
-        if (res.error == RegVerifyError::ok) {
+        if (res.error == VerifyError::ok) {
             res.error = e;
             res.pc = pc;
         }
@@ -91,14 +91,14 @@ struct Verifier {
 bool Verifier::check_header()
 {
     if (!d.code || d.ncode == 0)
-        return err(RegVerifyError::bad_header, 0);
+        return err(VerifyError::bad_header, 0);
     if (d.ncode > REG_VERIFY_MAX_WORDS || d.nregs > 65535u)
-        return err(RegVerifyError::limits, 0);
+        return err(VerifyError::limits, 0);
     if ((d.nregs && !d.reg_types) || (d.nconsts && !d.const_kinds) || d.nparams > d.nregs)
-        return err(RegVerifyError::bad_header, 0);
+        return err(VerifyError::bad_header, 0);
     for (uint32_t i = 0; i < d.nregs; i++)
         if (d.reg_types[i] == IRType::none)
-            return err(RegVerifyError::bad_header, 0);
+            return err(VerifyError::bad_header, 0);
     return true;
 }
 
@@ -114,31 +114,31 @@ bool Verifier::check_inst(const Inst &in, size_t pc)
             if (!ops[i].present())
                 continue;
             if (regs[i] >= d.nregs)
-                return err(RegVerifyError::operand_range, pc);
+                return err(VerifyError::operand_range, pc);
             if (!type_accepts(ops[i], d.reg_types[regs[i]]))
-                return err(RegVerifyError::operand_type, pc);
+                return err(VerifyError::operand_type, pc);
             if (regs[i] > maxreg)
                 maxreg = regs[i];
         }
     } else {
         if (oi.a.present()) {
             if (in.a >= d.nregs)
-                return err(RegVerifyError::operand_range, pc);
+                return err(VerifyError::operand_range, pc);
             if (d.reg_types[in.a] != oi.a.type)
-                return err(RegVerifyError::operand_type, pc);
+                return err(VerifyError::operand_type, pc);
             maxreg = in.a;
         }
         if (in.callee >= d.nregs)
-            return err(RegVerifyError::operand_range, pc);
+            return err(VerifyError::operand_range, pc);
         if (d.reg_types[in.callee] != IRType::any)
-            return err(RegVerifyError::call_operand, pc);
+            return err(VerifyError::call_operand, pc);
         if (in.callee > maxreg)
             maxreg = in.callee;
         if (op_has_this(in.op)) {
             if (in.thisreg >= d.nregs)
-                return err(RegVerifyError::operand_range, pc);
+                return err(VerifyError::operand_range, pc);
             if (d.reg_types[in.thisreg] != IRType::any)
-                return err(RegVerifyError::call_operand, pc);
+                return err(VerifyError::call_operand, pc);
             if (in.thisreg > maxreg)
                 maxreg = in.thisreg;
         }
@@ -146,9 +146,9 @@ bool Verifier::check_inst(const Inst &in, size_t pc)
         for (uint32_t i = 0; i < in.argc; i++) {
             uint32_t r = inst_arg(in, i);
             if (r >= d.nregs)
-                return err(RegVerifyError::operand_range, pc);
+                return err(VerifyError::operand_range, pc);
             if (!direct && d.reg_types[r] != IRType::any)
-                return err(RegVerifyError::call_operand, pc);
+                return err(VerifyError::call_operand, pc);
             if (r > maxreg)
                 maxreg = r;
         }
@@ -158,17 +158,17 @@ bool Verifier::check_inst(const Inst &in, size_t pc)
 
     if (oi.kconst != ConstKind::none) {
         if (in.k >= d.nconsts)
-            return err(RegVerifyError::const_range, pc);
+            return err(VerifyError::const_range, pc);
         if (d.const_kinds[in.k] != oi.kconst)
-            return err(RegVerifyError::const_kind, pc);
+            return err(VerifyError::const_kind, pc);
     }
 
     /* one encoding per instruction: wide only when a register needs it */
     if (in.wide && maxreg <= 0xff)
-        return err(RegVerifyError::noncanonical, pc);
+        return err(VerifyError::noncanonical, pc);
 
     if (in.ic_word >= 0 && d.code[pc + (size_t)in.ic_word] != 0)
-        return err(RegVerifyError::ic_nonzero, pc);
+        return err(VerifyError::ic_nonzero, pc);
     return true;
 }
 
@@ -178,9 +178,9 @@ bool Verifier::structural()
     uint16_t last_op = 0;
     while (pc < d.ncode) {
         Inst in;
-        uint32_t n = reg_decode(d.code + pc, d.ncode - pc, &in);
+        uint32_t n = inst_decode(d.code + pc, d.ncode - pc, &in);
         if (!n)
-            return err(RegVerifyError::decode, pc);
+            return err(VerifyError::decode, pc);
         if (!check_inst(in, pc))
             return false;
         setbit(starts, pc);
@@ -188,7 +188,7 @@ bool Verifier::structural()
         pc += n;
     }
     if (!(op_table[last_op].flags & RF_TERM))
-        return err(RegVerifyError::fall_off_end, d.ncode);
+        return err(VerifyError::fall_off_end, d.ncode);
     return true;
 }
 
@@ -200,11 +200,11 @@ bool Verifier::jumps(uint32_t *nleaders)
     count = 1;
     while (pc < d.ncode) {
         Inst in;
-        uint32_t n = reg_decode(d.code + pc, d.ncode - pc, &in);
+        uint32_t n = inst_decode(d.code + pc, d.ncode - pc, &in);
         if (op_table[in.op].flags & RF_BRANCH) {
             int64_t t = (int64_t)pc + (int64_t)n + (int64_t)in.imm;
             if (t < 0 || (uint64_t)t >= d.ncode || !bit(starts, (size_t)t))
-                return err(RegVerifyError::jump_target, pc);
+                return err(VerifyError::jump_target, pc);
             if (!bit(leaders, (size_t)t)) {
                 setbit(leaders, (size_t)t);
                 count++;
@@ -277,7 +277,7 @@ bool Verifier::dataflow(uint32_t nleaders)
     uint32_t nref = 0;
     refidx = (uint32_t *)alloc(d.nregs, sizeof(uint32_t));
     if (d.nregs && !refidx)
-        return err(RegVerifyError::memory, 0);
+        return err(VerifyError::memory, 0);
     for (uint32_t i = 0; i < d.nregs; i++) {
         if (d.reg_types[i] == IRType::ref)
             refidx[i] = nref++;
@@ -289,7 +289,7 @@ bool Verifier::dataflow(uint32_t nleaders)
 
     size_t W = (nref + 31) / 32;
     if ((uint64_t)nleaders * W * 4 > REG_VERIFY_MAX_STATE_BYTES)
-        return err(RegVerifyError::limits, 0);
+        return err(VerifyError::limits, 0);
 
     leader_pcs = (uint32_t *)alloc(nleaders, sizeof(uint32_t));
     states = (uint32_t *)alloc((size_t)nleaders * W, sizeof(uint32_t));
@@ -299,7 +299,7 @@ bool Verifier::dataflow(uint32_t nleaders)
     uint32_t *cur = (uint32_t *)alloc(W * 2, sizeof(uint32_t));
     if (!leader_pcs || !states || !visited || !queued || !work || !cur) {
         release(cur);
-        return err(RegVerifyError::memory, 0);
+        return err(VerifyError::memory, 0);
     }
     uint32_t *tmp = cur + W;
 
@@ -349,7 +349,7 @@ bool Verifier::dataflow(uint32_t nleaders)
         size_t pc = leader_pcs[id];
         for (;;) {
             Inst in;
-            uint32_t n = reg_decode(d.code + pc, d.ncode - pc, &in);
+            uint32_t n = inst_decode(d.code + pc, d.ncode - pc, &in);
             const RegOpInfo &oi = op_table[in.op];
             if (oi.flags & RF_DEREF) {
                 const Operand ops[3] = { oi.a, oi.b, oi.c };
@@ -359,7 +359,7 @@ bool Verifier::dataflow(uint32_t nleaders)
                     if (ops[i].present() && ops[i].type == IRType::ref &&
                         ops[i].role != OperandRole::def) {
                         if (!bit(cur, refidx[regs[i]])) {
-                            err(RegVerifyError::null_deref, pc);
+                            err(VerifyError::null_deref, pc);
                             good = false;
                         }
                         break;
@@ -398,7 +398,7 @@ bool Verifier::dataflow(uint32_t nleaders)
 
 } /* namespace */
 
-RegVerifyResult reg_verify(const FuncDesc &d, const RegAllocator &al)
+VerifyResult verify_function(const FuncDesc &d, const RegAllocator &al)
 {
     Verifier v(d, al);
     if (!v.check_header())
@@ -407,7 +407,7 @@ RegVerifyResult reg_verify(const FuncDesc &d, const RegAllocator &al)
     v.starts = (uint32_t *)v.alloc(v.nbm, sizeof(uint32_t));
     v.leaders = (uint32_t *)v.alloc(v.nbm, sizeof(uint32_t));
     if (!v.starts || !v.leaders) {
-        v.err(RegVerifyError::memory, 0);
+        v.err(VerifyError::memory, 0);
         return v.res;
     }
     uint32_t nleaders = 0;
