@@ -913,6 +913,7 @@ static __exception int js_parse_decorators(JSParseState *s)
             return js_parse_error(s, "too many decorators");
         if (next_token(s))
             return -1;
+        s->dec_expr = TRUE;
         if (js_parse_left_hand_side_expr(s))
             return -1;
         snprintf(buf, sizeof(buf), "<decorator%d>", s->acc_count++);
@@ -1028,6 +1029,83 @@ static JSValue js_dec_context(JSContext *ctx, JSValueConst this_val, int argc, J
     return JS_EXCEPTION;
 }
 
+/* (getter, setter) -> { get, set }: what the decorators of an auto-accessor receive */
+static JSValue js_dec_acc_obj(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
+{
+    JSValue o = ctx->NewObject(), g, st;
+    if (JS_IsException(o))
+        return o;
+    if (argc == 1) { /* a copy of an object that has them */
+        g = ctx->GetPropertyStr(argv[0], CSTR("get"));
+        st = ctx->GetPropertyStr(argv[0], CSTR("set"));
+        if (JS_IsException(g) || JS_IsException(st)) {
+            ctx->FreeValue(g);
+            ctx->FreeValue(st);
+            ctx->FreeValue(o);
+            return JS_EXCEPTION;
+        }
+    } else {
+        g = ctx->DupValue(argv[0]);
+        st = ctx->DupValue(argv[1]);
+    }
+    ctx->DefinePropertyValueStr(o, CSTR("get"), g, JS_PROP_C_W_E);
+    ctx->DefinePropertyValueStr(o, CSTR("set"), st, JS_PROP_C_W_E);
+    return o;
+}
+
+/* (target, result) -> init: a decorator result replaces get and set of target when they are functions and
+   gives the initializer */
+static JSValue js_dec_acc_merge(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
+{
+    static const char *const names[2] = { "get", "set" };
+    JSValue v;
+    int i;
+    if (!JS_IsObject(argv[1]))
+        return JS_UNDEFINED;
+    for (i = 0; i < 2; i++) {
+        v = ctx->GetPropertyStr(argv[1], CString(names[i], 3));
+        if (JS_IsException(v))
+            return v;
+        if (!JS_IsUndefined(v)) {
+            if (ctx->DefinePropertyValueStr(argv[0], CString(names[i], 3), v, JS_PROP_C_W_E) < 0)
+                return JS_EXCEPTION;
+        } else {
+            ctx->FreeValue(v);
+        }
+    }
+    v = ctx->GetPropertyStr(argv[1], CSTR("init"));
+    if (JS_IsException(v) || JS_IsUndefined(v) || JS_IsNull(v)) {
+        if (!JS_IsException(v))
+            ctx->FreeValue(v);
+        return JS_IsException(v) ? v : JS_UNDEFINED;
+    }
+    return v;
+}
+
+/* (class or prototype, key, { get, set }) defines the accessor property */
+static JSValue js_dec_acc_define(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
+{
+    JSValue g = ctx->GetPropertyStr(argv[2], CSTR("get")), st, r = JS_UNDEFINED;
+    JSAtom a;
+    if (JS_IsException(g))
+        return g;
+    st = ctx->GetPropertyStr(argv[2], CSTR("set"));
+    if (JS_IsException(st)) {
+        ctx->FreeValue(g);
+        return st;
+    }
+    a = ctx->ValueToAtom(argv[1]);
+    if (a == JS_ATOM_NULL) {
+        ctx->FreeValue(g);
+        ctx->FreeValue(st);
+        return JS_EXCEPTION;
+    }
+    if (ctx->DefinePropertyGetSet(argv[0], a, g, st, JS_PROP_CONFIGURABLE | JS_PROP_HAS_GET | JS_PROP_HAS_SET) < 0)
+        r = JS_EXCEPTION;
+    ctx->FreeAtom(a);
+    return r;
+}
+
 /* (context, class) -> class: runs the initializers added through the context */
 static JSValue js_dec_run_inits(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
 {
@@ -1055,6 +1133,19 @@ static JSValue js_dec_run_inits(JSContext *ctx, JSValueConst this_val, int argc,
     }
     ctx->FreeValue(arr);
     return ctx->DupValue(argv[1]);
+}
+
+/* (original, replacement) -> replacement: a decorator replaced a private method or accessor. The brand check
+   of the private name reads the home object of the function, so the replacement takes the one of the original */
+static JSValue js_dec_rehome(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv)
+{
+    if (argc >= 2 && argv[0].tag() == JS_TAG_OBJECT && argv[1].tag() == JS_TAG_OBJECT) {
+        JSObject *po = JS_VALUE_GET_OBJ(argv[0]), *pr = JS_VALUE_GET_OBJ(argv[1]);
+        if (po != pr && js_class_has_bytecode(po->class_id) && js_class_has_bytecode(pr->class_id) &&
+            po->u.func.home_object && !pr->u.func.home_object)
+            pr->u.func.home_object = JS_VALUE_GET_OBJ(ctx->DupValue(JS_MKPTR(JS_TAG_OBJECT, po->u.func.home_object)));
+    }
+    return ctx->DupValue(argc >= 2 ? argv[1] : JS_UNDEFINED);
 }
 
 /* push a native helper as a constant of the function being compiled */
@@ -1090,10 +1181,10 @@ static void js_emit_decorator_context(JSParseState *s, const char *kind, JSAtom 
 
 /* stack: value -> value'. Applies the decorators, last one first: a decorator
    returning undefined or null keeps the value */
-static void js_emit_decorators_apply(JSParseState *s, JSAtom *list, int n, const char *kind,
-                                     JSAtom name, BOOL is_static)
+static int js_emit_decorators_apply(JSParseState *s, JSAtom *list, int n, const char *kind,
+                                    JSAtom name, BOOL is_static, JSAtom *cxs)
 {
-    int i;
+    int i, ncx = 0;
     for (i = n - 1; i >= 0; i--) {
         int label_keep = new_label(s), label_end = new_label(s);
         JSAtom cx = JS_ATOM_NULL;
@@ -1104,7 +1195,7 @@ static void js_emit_decorators_apply(JSParseState *s, JSAtom *list, int n, const
         emit_u16(s, s->cur_func->scope_level);
         emit_other(s);
         js_emit_decorator_context(s, kind, name, is_static);
-        if (is_class) {
+        {
             /* keep the context for the initializers */
             char buf[32];
             snprintf(buf, sizeof(buf), "<decctx%d>", s->acc_count++);
@@ -1113,6 +1204,9 @@ static void js_emit_decorators_apply(JSParseState *s, JSAtom *list, int n, const
                 js_note_hidden(s->cur_func, cx) >= 0) {
                 emit_other(s);
                 emit_u16(s, s->cur_func->scope_level);
+            } else if (cx != JS_ATOM_NULL) {
+                s->ctx->FreeAtom(cx);
+                return -1;
             }
         }
         emit_op(s, OP_call);
@@ -1125,7 +1219,12 @@ static void js_emit_decorators_apply(JSParseState *s, JSAtom *list, int n, const
         emit_label(s, label_keep);
         emit_other(s);
         emit_label(s, label_end);
-        if (cx != JS_ATOM_NULL) {
+        if (cx != JS_ATOM_NULL && !is_class) {
+            if (cxs && ncx < 8)
+                cxs[ncx++] = cx; /* run when an instance (or the class, for a static member) is initialized */
+            else
+                s->ctx->FreeAtom(cx);
+        } else if (cx != JS_ATOM_NULL) {
             /* run the initializers added by this decorator with the class as this */
             js_emit_dec_helper(s, js_dec_run_inits, 2);
             emit_other(s);
@@ -1138,6 +1237,7 @@ static void js_emit_decorators_apply(JSParseState *s, JSAtom *list, int n, const
             s->ctx->FreeAtom(cx);
         }
     }
+    return ncx;
 }
 
 /* find field in the current scope */
@@ -1280,6 +1380,82 @@ static int emit_class_init_end(JSParseState *s, ClassFieldsDef *cf)
 }
 
 
+/* the initializers added through the context of a member decorator run in the fields function of
+   the class (the one of the instances, or the one of the class for a static member): one mark per context.
+   Takes the references of cxs. */
+static int js_add_dec_init_marks(JSParseState *s, ClassFieldsDef *cf, JSAtom *cxs, int n, BOOL make_fn)
+{
+    JSFunctionDef *fd = s->cur_func;
+    int i;
+    if (make_fn && n > 0 && !cf->fields_init_fd && emit_class_init_start(s, cf))
+        goto fail;
+    for (i = 0; i < n; i++) {
+        JSFunctionDef::JSFieldMark *m;
+        if (js_expand_array(s->ctx, &fd->field_marks, &fd->field_mark_size, fd->field_mark_count + 1))
+            goto fail;
+        m = &fd->field_marks[fd->field_mark_count++];
+        memset(m, 0, sizeof(*m));
+        m->finit = cf->fields_init_fd;
+        m->is_dec_init = TRUE;
+        m->dec_ctx = cxs[i];
+        cxs[i] = JS_ATOM_NULL;
+    }
+    return 0;
+ fail:
+    for (i = 0; i < n; i++)
+        s->ctx->FreeAtom(cxs[i]);
+    return -1;
+}
+
+/* the decorators of a field or of an auto-accessor, last first: each result gets a hidden variable (the
+   function that transforms the initial value), each context another one (for its initializers) */
+static int js_emit_member_dec_vars(JSParseState *s, JSAtom *mdec, int n, const char *kind, JSAtom name,
+                                   BOOL is_static, JSAtom *finit, int *finit_count, JSAtom *fcx, int *nfcx)
+{
+    JSContext *ctx = s->ctx;
+    JSFunctionDef *fd = s->cur_func;
+    int k;
+    for (k = n - 1; k >= 0; k--) {
+        char buf[32], cbuf[32];
+        JSAtom v, cxa;
+        snprintf(buf, sizeof(buf), "<fieldinit%d>", s->acc_count++);
+        v = ctx->NewAtomLen(buf, strlen(buf));
+        if (v == JS_ATOM_NULL)
+            return -1;
+        if (define_var(s, fd, v, JSVarDefEnum::JS_VAR_DEF_CONST) < 0 || js_note_hidden(fd, v)) {
+            ctx->FreeAtom(v);
+            return -1;
+        }
+        emit_op(s, OP_scope_get_var);
+        emit_atom(s, mdec[k]);
+        emit_u16(s, fd->scope_level);
+        emit_other(s);
+        js_emit_decorator_context(s, kind, name, is_static);
+        snprintf(cbuf, sizeof(cbuf), "<decctx%d>", s->acc_count++);
+        cxa = ctx->NewAtomLen(cbuf, strlen(cbuf));
+        if (cxa == JS_ATOM_NULL)
+            return -1;
+        if (define_var(s, fd, cxa, JSVarDefEnum::JS_VAR_DEF_CONST) < 0 || js_note_hidden(fd, cxa)) {
+            ctx->FreeAtom(cxa);
+            return -1;
+        }
+        emit_other(s);
+        emit_u16(s, fd->scope_level);
+        if (*nfcx < 8)
+            fcx[(*nfcx)++] = cxa;
+        else
+            ctx->FreeAtom(cxa);
+        emit_op(s, OP_call);
+        emit_u16(s, 2);
+        emit_u16(s, fd->scope_level);
+        if (*finit_count < 8)
+            finit[(*finit_count)++] = v;
+        else
+            ctx->FreeAtom(v);
+    }
+    return 0;
+}
+
 static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                                       JSParseExportEnum export_flag)
 {
@@ -1299,6 +1475,8 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     ClassFieldsDef class_fields[2];
     JSAtom cdec[8], mdec[8], finit[8];
     int cdec_count = 0, mdec_count = 0, finit_count = 0;
+    JSAtom fcx[8]; /* hidden variables holding the contexts of the decorators of the current member */
+    int nfcx = 0;
 
     cdec_count = js_take_decorators(s, cdec);
 
@@ -1542,6 +1720,11 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 }
                 emit_u8(s, OP_DEFINE_METHOD_GETTER + k);
             }
+            if (mdec_count &&
+                js_emit_member_dec_vars(s, mdec, mdec_count, "accessor", name, is_static, finit, &finit_count, fcx, &nfcx)) {
+                ctx->FreeAtom(priv);
+                goto fail;
+            }
             ctx->FreeAtom(name);
             name = priv;
             is_private = TRUE;
@@ -1609,6 +1792,13 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                                         start_ptr,
                                         JSParseExportEnum::JS_PARSE_EXPORT_NONE, &method_fd))
                 goto fail;
+            if (mdec_count) {
+                JSAtom cxs[8];
+                int ncx = js_emit_decorators_apply(s, mdec, mdec_count, is_set ? "setter" : "getter",
+                                                   name, is_static, cxs);
+                if (ncx < 0 || js_add_dec_init_marks(s, &class_fields[is_static], cxs, ncx, TRUE))
+                    goto fail;
+            }
             if (is_private) {
                 method_fd->need_home_object = TRUE; /* needed for brand check */
                 emit_other(s);
@@ -1632,14 +1822,6 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 }
                 emit_u16(s, s->cur_func->scope_level);
             } else {
-                if (mdec_count) {
-                    if (name == JS_ATOM_NULL) {
-                        js_parse_error(s, "decorators on computed members are not supported");
-                        goto fail;
-                    }
-                    js_emit_decorators_apply(s, mdec, mdec_count, is_set ? "setter" : "getter",
-                                             name, is_static);
-                }
                 if (name == JS_ATOM_NULL) {
                     emit_other(s);
                 } else {
@@ -1688,38 +1870,11 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 emit_u16(s, s->cur_func->scope_level);
             }
 
-            if (mdec_count) {
-                int k;
-                if (name == JS_ATOM_NULL || is_private) {
-                    js_parse_error(s, "decorators on computed or private fields are not supported");
-                    goto fail;
-                }
+            if (mdec_count && !is_accessor) {
                 /* the decorators run now, last first; the functions they return
                    transform the initial value of each instance */
-                for (k = mdec_count - 1; k >= 0; k--) {
-                    char buf[32];
-                    JSAtom v;
-                    snprintf(buf, sizeof(buf), "<fieldinit%d>", s->acc_count++);
-                    v = ctx->NewAtomLen(buf, strlen(buf));
-                    if (v == JS_ATOM_NULL)
-                        goto fail;
-                    if (define_var(s, fd, v, JSVarDefEnum::JS_VAR_DEF_CONST) < 0 || js_note_hidden(fd, v)) {
-                        ctx->FreeAtom(v);
-                        goto fail;
-                    }
-                    emit_op(s, OP_scope_get_var);
-                    emit_atom(s, mdec[k]);
-                    emit_u16(s, fd->scope_level);
-                    emit_other(s);
-                    js_emit_decorator_context(s, "field", name, is_static);
-                    emit_op(s, OP_call);
-                    emit_u16(s, 2);
-                    emit_u16(s, fd->scope_level);
-                    if (finit_count < 8)
-                        finit[finit_count++] = v;
-                    else
-                        ctx->FreeAtom(v);
-                }
+                if (js_emit_member_dec_vars(s, mdec, mdec_count, "field", name, is_static, finit, &finit_count, fcx, &nfcx))
+                    goto fail;
             }
             if (!cf->fields_init_fd) {
                 if (emit_class_init_start(s, cf))
@@ -1827,6 +1982,9 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             for (int fi = 0; fi < mark_fdec_count; fi++)
                 fd->field_marks[fd->field_mark_count].fdec[fi] = mark_fdec[fi];
             fd->field_marks[fd->field_mark_count++].var_name = mark_var;
+            if (js_add_dec_init_marks(s, cf, fcx, nfcx, FALSE))
+                goto fail;
+            nfcx = 0;
         } else {
             JSParseFunctionEnum func_type;
             JSFunctionKindEnum func_kind;
@@ -1877,6 +2035,16 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
             if (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR ||
                 func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR) {
                 ctor_fd = method_fd;
+            } else if (is_private || mdec_count) {
+                if (mdec_count) {
+                    JSAtom cxs[8];
+                    int ncx = js_emit_decorators_apply(s, mdec, mdec_count, "method", name, is_static, cxs);
+                    if (ncx < 0 || js_add_dec_init_marks(s, &class_fields[is_static], cxs, ncx, TRUE))
+                        goto fail;
+                }
+            }
+            if (func_type == JSParseFunctionEnum::JS_PARSE_FUNC_DERIVED_CLASS_CONSTRUCTOR ||
+                func_type == JSParseFunctionEnum::JS_PARSE_FUNC_CLASS_CONSTRUCTOR) {
             } else if (is_private) {
                 method_fd->need_home_object = TRUE; /* needed for brand check */
                 if (find_private_class_field(ctx, fd, name,
@@ -1893,13 +2061,6 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
                 emit_atom(s, name);
                 emit_u16(s, s->cur_func->scope_level);
             } else {
-                if (mdec_count) {
-                    if (name == JS_ATOM_NULL) {
-                        js_parse_error(s, "decorators on computed members are not supported");
-                        goto fail;
-                    }
-                    js_emit_decorators_apply(s, mdec, mdec_count, "method", name, is_static);
-                }
                 if (name == JS_ATOM_NULL) {
                     emit_other(s);
                 } else {
@@ -2011,7 +2172,8 @@ static __exception int js_parse_class(JSParseState *s, BOOL is_class_expr,
     pop_scope(s);
 
     if (cdec_count) {
-        js_emit_decorators_apply(s, cdec, cdec_count, "class", class_name, FALSE);
+        if (js_emit_decorators_apply(s, cdec, cdec_count, "class", class_name, FALSE, NULL) < 0)
+            goto fail;
         js_free_decorators(s, cdec, cdec_count);
         cdec_count = 0;
     }
@@ -3158,7 +3320,9 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
     int optional_chaining_label;
     BOOL accept_lparen = (parse_flags & PF_POSTFIX_CALL) != 0;
     const uint8_t *op_token_ptr;
-    
+    BOOL no_index = s->dec_expr;
+
+    s->dec_expr = FALSE;
     call_type = FuncCallType::FUNC_CALL_NORMAL;
     switch(s->token.val) {
     case TOK_NUMBER:
@@ -3243,6 +3407,14 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
                                    s->token.ptr))
             return -1;
         break;
+    case '@':
+        if (!(s->cur_func->js_mode & JS_MODE_TYPES))
+            return js_parse_error(s, "unexpected token in expression: '@'");
+        if (js_parse_decorators(s))
+            return -1;
+        if (s->token.val != TOK_CLASS)
+            return js_parse_error(s, "a decorator must be followed by a class");
+        /* fall through */
     case TOK_CLASS:
         if (js_parse_class(s, TRUE, JSParseExportEnum::JS_PARSE_EXPORT_NONE))
             return -1;
@@ -3786,7 +3958,7 @@ static __exception int js_parse_postfix_expr(JSParseState *s, int parse_flags)
             }
             if (next_token(s))
                 return -1;
-        } else if (s->token.val == '[') {
+        } else if (s->token.val == '[' && !no_index) {
             int prev_op;
             op_token_ptr = s->token.ptr;
         parse_array_access:

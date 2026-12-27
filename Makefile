@@ -573,6 +573,10 @@ test: qjs$(EXE) test_opcode$(EXE) test_ir$(EXE) test_verify$(EXE) test_optimize$
 	$(WINE) ./qjs$(EXE) tests/test_direct_enum_members.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_definite.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_abstract_accessor.js
+	$(WINE) ./qjs$(EXE) tests/test_direct_decinit.js
+	$(WINE) ./qjs$(EXE) tests/test_direct_decmembers.js
+	$(WINE) ./qjs$(EXE) tests/test_direct_decaccessor.js
+	$(WINE) ./qjs$(EXE) tests/test_direct_decclassexpr.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_objmethods.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_decorators.js
 	$(WINE) ./qjs$(EXE) tests/test_direct_accessor.js

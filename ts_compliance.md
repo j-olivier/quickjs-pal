@@ -177,9 +177,8 @@ Known gaps:
 - namespace: reassigning an exported `let` or `var` is not copied to the namespace
   object, and a later merged block sees earlier exports as read-only copies taken when
   the block starts (at most 64 exported names per script).
-- decorators: classes, methods, getters, setters and public fields, with `access` in the context object; `addInitializer` runs only for class
-  decorators (initializers added by member decorators are dropped); no decorators on
-  accessors, private or computed members and class expressions; all decorator
-  expressions of a class run at the member position instead of before the class.
+- decorators: classes (declarations and expressions), methods, getters, setters, fields and auto-accessors, public, private
+  and computed, with `access` and `addInitializer`; all decorator expressions of a class run at the member position instead
+  of before the class. A replacement for a decorated private method must be a bytecode function (it takes the
+  original home object).
 - computed names in auto-accessors.
-- `@d [x]()` is parsed as an index expression on the decorator.

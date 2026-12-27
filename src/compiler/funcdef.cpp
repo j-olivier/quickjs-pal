@@ -96,6 +96,7 @@ static void js_free_function_def(JSContext *ctx, JSFunctionDef *fd)
     {
         ctx->FreeAtom(fd->field_marks[i].var_name);
         ctx->FreeAtom(fd->field_marks[i].name);
+        ctx->FreeAtom(fd->field_marks[i].dec_ctx);
     }
     ctx->Free(fd->field_marks);
     for (int i = 0; i < fd->hid_count; i++)

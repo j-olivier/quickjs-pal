@@ -245,6 +245,7 @@ typedef struct JSFunctionDef {
         JSAtom name; /* the name of a public or private field, JS_ATOM_NULL if computed */
         const uint8_t *init_ptr; BOOL init_got_lf; /* the initializer, init_ptr is NULL if none */
         BOOL is_private, is_block, has_dec;
+        BOOL is_dec_init; JSAtom dec_ctx; /* no field: runs the initializers a decorator added through its context (kept in dec_ctx) */
         JSAtom fdec[8]; int fdec_count; /* the hidden variables holding the field decorator results */
     } *field_marks;
     int field_mark_count, field_mark_size;
@@ -426,6 +427,7 @@ typedef struct JSParseState {
     int dec_count; /* decorators parsed and waiting for their target */
     JSAtom dec_atoms[8];
     int acc_count; /* auto-accessor storage names */
+    BOOL dec_expr; /* the next postfix expression is a decorator: no index access ('@d [x]() {}') */
     BOOL ns_pending; /* the next function parsed is a namespace body */
     JSAtom ns_pending_name;
     int ns_count; /* exported names of namespaces: (namespace, name) pairs, to re-open a namespace */

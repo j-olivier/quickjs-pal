@@ -101,6 +101,7 @@ struct DCtx {
     bool hard;
     int chain_kind; /* last_kind when the last optional chain ended: a property access */
     bool expr_comma; /* the last expression was a comma list */
+    bool dec_expr; /* a decorator expression: no index access */
     bool delete_next, delete_done; /* 'delete a?.b': the operand chain performs the deletion */
     const uint8_t *noin_ptr;  /* the 'in' token that ends a for-in head initializer */
     uint32_t call_end;     /* instruction count where the last call expression ended */
@@ -724,6 +725,7 @@ static bool d_stmt(DCtx *c);
 static bool d_sub(DCtx *c);
 static bool d_yield_star(DCtx *c, int d);
 static bool d_class(DCtx *c, int d, bool is_expr);
+static bool d_decorators(DCtx *c, int d, JSAtom *list, int *n);
 
 /* the next function defined in the source, in the order the stack parser created them */
 static JSFunctionDef *d_take_child(DCtx *c)
@@ -1500,6 +1502,13 @@ static bool d_primary(DCtx *c, int d)
         d_setty(c, d, JSStaticType::JS_TYPE_NONE);
         return !c->why && !c->hard;
     }
+    case '@':
+        if (!c->types)
+            return d_bail(c, "decorator");
+        D_TRY(d_decorators(c, d, c->cdec, &c->ncdec));
+        if (s->token.val != TOK_CLASS)
+            return d_bail(c, "decorator");
+        return d_class(c, d, true);
     case TOK_CLASS:
         return d_class(c, d, true);
     default:
@@ -1638,6 +1647,7 @@ static bool d_template_args(DCtx *c, int base, uint32_t *argc)
     return d_next(c);
 }
 
+static bool d_decorators(DCtx *c, int d, JSAtom *list, int *n);
 static bool d_postfix(DCtx *c, int d)
 {
     JSParseState *s = c->s;
@@ -1646,7 +1656,9 @@ static bool d_postfix(DCtx *c, int d)
     uint32_t lchain = IR_NO_LABEL; /* where an optional chain that meets null or undefined ends */
     bool opt_call;
     bool del = c->delete_next;
+    bool no_index = c->dec_expr;
     c->delete_next = false;
+    c->dec_expr = false;
     auto chain_test = [&](uint32_t reg) {
         if (lchain == IR_NO_LABEL)
             lchain = d_label(c);
@@ -1712,7 +1724,7 @@ static bool d_postfix(DCtx *c, int d)
                 d_set_lv(c, 2, d);
                 c->last_kind = 1;
             }
-        } else if (tok == '[') {
+        } else if (tok == '[' && !no_index) {
             if (!d_next(c))
                 return false;
             D_TRY(d_expr(c, d + 1));
@@ -3656,6 +3668,7 @@ static bool d_decorators(DCtx *c, int d, JSAtom *list, int *n)
         if (!c->types || *n >= 8)
             return d_bail(c, "decorator");
         D_TRY(d_next(c));
+        c->dec_expr = true;
         D_TRY(d_postfix(c, d));
         c->lv.kind = 0; c->last_kind = 0;
         a = d_hid(c);
@@ -3693,14 +3706,16 @@ static void d_dec_str(DCtx *c, uint32_t dst, const char *str)
 }
 
 /* the context object given to a decorator, in register dst (d + 1 .. d + 3 are scratch) */
-static void d_dec_context(DCtx *c, int d, uint32_t dst, const char *kind, JSAtom name, bool is_static)
+static void d_dec_context(DCtx *c, int d, uint32_t dst, const char *kind, JSAtom name, bool is_static, int name_reg = -1)
 {
     char nbuf[8];
     bool has_name = name != JS_ATOM_NULL && JS_AtomGetStr(c->ctx, nbuf, sizeof(nbuf), name)[0] != '#';
     uint32_t h = d_temp(c, d), a0 = d_temp(c, d + 1), a1 = d_temp(c, d + 2), a2 = d_temp(c, d + 3);
     d_dec_helper(c, h, js_dec_context, 3);
     d_dec_str(c, a0, kind);
-    if (has_name)
+    if (name_reg >= 0)
+        d_op(c, IROp::mov_any, a1, d_temp(c, name_reg)); /* a computed name */
+    else if (has_name)
         d_k(c, IROp::ldk_any, a1, IR_NO_REG, d_const(c, ConstKind::value, ir_val(IR_VAL_ATOM, (uint32_t)name)));
     else
         d_op(c, IROp::ld_undef, a1);
@@ -3710,9 +3725,11 @@ static void d_dec_context(DCtx *c, int d, uint32_t dst, const char *kind, JSAtom
 
 /* the value in register v goes through the decorators, last one first: a decorator returning undefined
    or null keeps the value. d .. d + 5 are scratch temporaries. */
-static bool d_dec_apply(DCtx *c, int d, uint32_t v, JSAtom *list, int n, const char *kind, JSAtom name, bool is_static)
+static bool d_dec_apply(DCtx *c, int d, uint32_t v, JSAtom *list, int n, const char *kind, JSAtom name, bool is_static,
+                        int *pncx = NULL, int name_reg = -1)
 {
     bool is_class = strcmp(kind, "class") == 0;
+    int ncx = 0;
     for (int i = n - 1; i >= 0; i--) {
         uint32_t t0 = d_temp(c, d), t1 = d_temp(c, d + 1), t2 = d_temp(c, d + 2);
         uint32_t lkeep = d_label(c);
@@ -3720,19 +3737,19 @@ static bool d_dec_apply(DCtx *c, int d, uint32_t v, JSAtom *list, int n, const c
         d_vget(c, t0, list[i], 0);
         c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
         d_op(c, IROp::mov_any, t1, v);
-        d_dec_context(c, d + 2, t2, kind, name, is_static);
-        if (is_class) {
-            cx = d_hid(c);
-            if (cx == JS_ATOM_NULL)
-                return false;
-            d_vput(c, t2, cx, 1);
-        }
+        d_dec_context(c, d + 2, t2, kind, name, is_static, name_reg);
+        cx = d_hid(c);
+        if (cx == JS_ATOM_NULL)
+            return false;
+        d_vput(c, t2, cx, 1);
         d_call(c, IROp::call, t0, t0, IR_NO_REG, t1, 2);
         d_op(c, IROp::isundefnull_any, D_BT, t0);
         d_jump(c, IROp::jtrue_boolean, D_BT, lkeep);
         d_op(c, IROp::mov_any, v, t0);
         d_bind(c, lkeep);
-        if (cx != JS_ATOM_NULL) {
+        if (!is_class) {
+            ncx++; /* a member: the fields function runs the initializers */
+        } else if (cx != JS_ATOM_NULL) {
             d_dec_helper(c, t0, js_dec_run_inits, 2);
             d_vget(c, t1, cx, 0);
             c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
@@ -3742,7 +3759,28 @@ static bool d_dec_apply(DCtx *c, int d, uint32_t v, JSAtom *list, int n, const c
         for (int k = d; k < d + 7; k++)
             d_setty(c, k, JSStaticType::JS_TYPE_NONE);
     }
+    if (pncx)
+        *pncx = ncx;
     return !c->why && !c->hard;
+}
+
+/* after the decorators of a member: the marks of the initializers they may add, and the fields function that
+   the parser created for them */
+static bool d_dec_member_marks(DCtx *c, int ncx, JSFunctionDef **slot)
+{
+    for (int k = 0; k < ncx; k++) {
+        if (c->field_next >= c->fd->field_mark_count || !c->fd->field_marks[c->field_next].is_dec_init)
+            return d_bail(c, "decorator initializer");
+        c->field_next++;
+    }
+    if (ncx > 0 && !*slot) {
+        JSFunctionDef *fch = d_take_child(c);
+        if (!fch || fch->parent_cpool_idx < 0 || fch->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_METHOD ||
+            fch->func_name != JS_ATOM_NULL)
+            return d_bail(c, "fields function");
+        *slot = fch;
+    }
+    return true;
 }
 
 static bool d_class_body(DCtx *c, int d, bool is_expr)
@@ -3871,10 +3909,50 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
                 JSAtom akey;
                 is_acc = true;
                 D_TRY(d_next(c));
-                if (nmdec || !token_is_ident(s->token.val))
+                if (!token_is_ident(s->token.val))
                     return d_bail(c, "accessor member");
                 akey = d_atom(c, s->token.u.ident.atom);
-                for (int k = 1; k <= 2; k++) {
+                if (nmdec) {
+                    /* decorated: the getter and setter go through the decorators, then get defined */
+                    uint32_t g = d_temp(c, d + 6), st = d_temp(c, d + 7), obj = d_temp(c, d + 10);
+                    for (int k = 1; k <= 2; k++) {
+                        JSFunctionDef *af = d_take_child(c);
+                        if (!af || af->parent_cpool_idx < 0)
+                            return d_bail(c, "accessor function");
+                        d_k(c, IROp::closure, k == 1 ? g : st, IR_NO_REG,
+                            d_const(c, ConstKind::func, (uint64_t)af->parent_cpool_idx));
+                    }
+                    d_dec_helper(c, d_temp(c, d + 5), js_dec_acc_obj, 2);
+                    d_call(c, IROp::call, obj, d_temp(c, d + 5), IR_NO_REG, g, 2);
+                    for (int k = nmdec - 1; k >= 0; k--) {
+                        JSAtom v = d_hid(c), cxv = d_hid(c);
+                        uint32_t r0 = d_temp(c, d + 3), r1 = d_temp(c, d + 4), r2 = d_temp(c, d + 5);
+                        if (v == JS_ATOM_NULL || cxv == JS_ATOM_NULL)
+                            return false;
+                        d_vget(c, r0, mdec[k], 0);
+                        c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+                        d_dec_helper(c, r1, js_dec_acc_obj, 1);
+                        d_op(c, IROp::mov_any, r2, obj);
+                        d_call(c, IROp::call, r1, r1, IR_NO_REG, r2, 1); /* a fresh copy for this decorator */
+                        d_dec_context(c, d + 5, r2, "accessor", akey, is_static);
+                        d_vput(c, r2, cxv, 1);
+                        d_call(c, IROp::call, r0, r0, IR_NO_REG, r1, 2);
+                        d_dec_helper(c, d_temp(c, d + 6), js_dec_acc_merge, 2);
+                        d_op(c, IROp::mov_any, d_temp(c, d + 7), obj);
+                        d_op(c, IROp::mov_any, d_temp(c, d + 8), r0);
+                        d_call(c, IROp::call, r0, d_temp(c, d + 6), IR_NO_REG, d_temp(c, d + 7), 2);
+                        d_vput(c, r0, v, 1);
+                    }
+                    d_dec_helper(c, d_temp(c, d + 5), js_dec_acc_define, 3);
+                    d_op(c, IROp::mov_any, d_temp(c, d + 6), is_static ? dd : dp);
+                    d_k(c, IROp::ldk_any, d_temp(c, d + 7), IR_NO_REG,
+                        d_const(c, ConstKind::value, ir_val(IR_VAL_ATOM, (uint32_t)akey)));
+                    d_op(c, IROp::mov_any, d_temp(c, d + 8), obj);
+                    d_call(c, IROp::call, d_temp(c, d + 5), d_temp(c, d + 5), IR_NO_REG, d_temp(c, d + 6), 3);
+                    for (int i = d + 2; i < d + 11; i++)
+                        d_setty(c, i, JSStaticType::JS_TYPE_NONE);
+                }
+                for (int k = 1; k <= 2 && !nmdec; k++) {
                     JSFunctionDef *af = d_take_child(c);
                     if (!af || af->parent_cpool_idx < 0)
                         return d_bail(c, "accessor function");
@@ -3919,10 +3997,14 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
             } else if (!(token_is_ident(s->token.val) || s->token.val == TOK_STRING || s->token.val == TOK_NUMBER)) {
                 return d_bail(c, "unsupported member");
             }
-            if (nmdec) {
+            if (nmdec && !is_acc) {
                 /* the decorators run now, last first; the functions they return transform the initial value */
-                if (fm->name == JS_ATOM_NULL || fm->is_private || !fm->has_dec || fm->fdec_count != nmdec)
+                if (!fm->has_dec || fm->fdec_count != nmdec)
                     return d_bail(c, "field decorator");
+                if (fm->name == JS_ATOM_NULL) {
+                    d_vget(c, d_temp(c, d + 9), fm->var_name, 0); /* the computed name */
+                    c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+                }
                 for (int k = nmdec - 1; k >= 0; k--) {
                     JSAtom v = d_hid(c);
                     uint32_t r0 = d_temp(c, d + 3), r1 = d_temp(c, d + 4), r2 = d_temp(c, d + 5);
@@ -3931,7 +4013,13 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
                     d_vget(c, r0, mdec[k], 0);
                     c->D->insts[c->D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
                     d_op(c, IROp::ld_undef, r1);
-                    d_dec_context(c, d + 5, r2, "field", fm->name, is_static);
+                    d_dec_context(c, d + 5, r2, "field", fm->name, is_static, fm->name == JS_ATOM_NULL ? d + 9 : -1);
+                    {
+                        JSAtom cxv = d_hid(c);
+                        if (cxv == JS_ATOM_NULL)
+                            return false;
+                        d_vput(c, r2, cxv, 1);
+                    }
                     d_call(c, IROp::call, r0, r0, IR_NO_REG, r1, 2);
                     d_vput(c, r0, v, 1);
                 }
@@ -3944,6 +4032,12 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
                     ch->func_name != JS_ATOM_NULL)
                     return d_bail(c, "fields function");
                 finit[is_static ? 1 : 0] = ch;
+            }
+            for (int k = 0; k < nmdec; k++) {
+                /* the initializers added by the decorators of the field */
+                if (c->field_next >= c->fd->field_mark_count || !c->fd->field_marks[c->field_next].is_dec_init)
+                    return d_bail(c, "decorator initializer");
+                c->field_next++;
             }
             pos.ptr = fm->end; pos.got_lf = fm->end_got_lf;
             if (js_parse_seek_token(s, &pos)) {
@@ -4074,6 +4168,18 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
             }
             d_k(c, IROp::closure, F, IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
             d_op(c, IROp::sethome_any, F, is_static ? dd : dp);
+            if (nmdec) {
+                int ncx = 0;
+                uint32_t Fh = d_temp(c, d + 10), Fo = d_temp(c, d + 11), Fa = d_temp(c, d + 12);
+                d_op(c, IROp::mov_any, Fo, F);
+                D_TRY(d_dec_apply(c, d + 4, F, mdec, nmdec, kind == 1 ? "getter" : kind == 2 ? "setter" : "method", key, is_static, &ncx));
+                d_dec_helper(c, Fh, js_dec_rehome, 2);
+                d_op(c, IROp::mov_any, Fa, F);
+                d_call(c, IROp::call, F, Fh, IR_NO_REG, Fo, 2);
+                for (int k = d + 10; k < d + 13; k++)
+                    d_setty(c, k, JSStaticType::JS_TYPE_NONE);
+                D_TRY(d_dec_member_marks(c, ncx, &finit[is_static ? 1 : 0]));
+            }
             if (kind == 0)
                 d_k(c, IROp::setname_any, F, IR_NO_REG, d_const(c, ConstKind::atom, (uint64_t)key));
             d_vput(c, F, var, 1);
@@ -4081,13 +4187,22 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
             d_setty(c, d + 3, JSStaticType::JS_TYPE_NONE);
         } else if (computed) {
             d_k(c, IROp::closure, d_temp(c, d + 4), IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
+            if (nmdec) {
+                int ncx = 0;
+                D_TRY(d_dec_apply(c, d + 6, d_temp(c, d + 4), mdec, nmdec, kind == 1 ? "getter" : kind == 2 ? "setter" : "method",
+                                  JS_ATOM_NULL, is_static, &ncx, d + 3));
+                D_TRY(d_dec_member_marks(c, ncx, &finit[is_static ? 1 : 0]));
+            }
             d_k(c, IROp::defmethod_any, d_temp(c, d + 5), IR_NO_REG,
                 d_const(c, ConstKind::atom, ((uint64_t)(kind | 256)) << 32));
         } else {
             d_op(c, IROp::mov_any, T, is_static ? dd : dp);
             d_k(c, IROp::closure, d_temp(c, d + 3), IR_NO_REG, d_const(c, ConstKind::func, (uint64_t)ch->parent_cpool_idx));
-            if (nmdec)
-                D_TRY(d_dec_apply(c, d + 4, d_temp(c, d + 3), mdec, nmdec, kind == 1 ? "getter" : kind == 2 ? "setter" : "method", key, is_static));
+            if (nmdec) {
+                int ncx = 0;
+                D_TRY(d_dec_apply(c, d + 4, d_temp(c, d + 3), mdec, nmdec, kind == 1 ? "getter" : kind == 2 ? "setter" : "method", key, is_static, &ncx));
+                D_TRY(d_dec_member_marks(c, ncx, &finit[is_static ? 1 : 0]));
+            }
             d_k(c, IROp::defmethod_any, d_temp(c, d + 4), IR_NO_REG,
                 d_const(c, ConstKind::atom, (uint64_t)key | ((uint64_t)kind << 32)));
         }
@@ -5745,6 +5860,17 @@ static int js_codegen_fields(JSParseState *s, JSFunctionDef *fd, bool brand)
             continue;
         d_op(&c, IROp::ldthis, t0);
         D->uses_this = true;
+        if (m->is_dec_init) {
+            uint32_t t3 = d_temp(&c, 3), t4 = d_temp(&c, 4), t5 = d_temp(&c, 5);
+            d_dec_helper(&c, t3, js_dec_run_inits, 2);
+            d_vget(&c, t4, m->dec_ctx, 0);
+            c.D->insts[c.D->ninsts - 1].argc = (uint32_t)JSStaticType::JS_TYPE_NONE;
+            d_op(&c, IROp::mov_any, t5, t0);
+            d_call(&c, IROp::call, t3, t3, IR_NO_REG, t4, 2);
+            for (int k = 0; k < 6; k++)
+                d_setty(&c, k, JSStaticType::JS_TYPE_NONE);
+            continue;
+        }
         if (m->is_block) {
             /* a static block: call its function with the class as this */
             JSFunctionDef *ch = d_take_child(&c);
