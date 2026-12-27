@@ -131,6 +131,7 @@ struct DCtx {
     DLv lv;
     int last_kind; /* 1 member, 2 index: the call below becomes a method call */
     int last_end;
+    bool preref;              /* the reference of the next pattern target was made before its value was read */
     uint32_t paren_lv_end;    /* ninsts after a parenthesized name: (x) = function () {} does not name the function */
     int paren_n0;
     int paren_end; /* instruction count after the last parenthesized expression */
@@ -1775,12 +1776,20 @@ static bool d_postfix(DCtx *c, int d)
                 JSDirect *D = c->D;
                 DInst *g = &D->insts[D->ninsts - 1];
                 JSAtom atom = (JSAtom)g->imm;
-                if (has_with_scope(c->fd, (int)g->b))
-                    return d_bail(c, "update in a with"); /* the reference is resolved once */
-                d_op(c, RegOp::tonum_any, t, t);
-                d_op(c, op, d_temp(c, d + 1), t);
-                d_vput(c, d_temp(c, d + 1), atom, 0);
-                d_ns_mirror(c, atom, d + 2);
+                if (has_with_scope(c->fd, (int)g->b)) {
+                    /* the reference is resolved once: t, t + 1 */
+                    g->c = 3;
+                    d_op(c, RegOp::getrefv_any, d_temp(c, d + 2), t, d_temp(c, d + 1));
+                    d_op(c, RegOp::tonum_any, d_temp(c, d + 2), d_temp(c, d + 2));
+                    d_op(c, op, d_temp(c, d + 3), d_temp(c, d + 2));
+                    d_op(c, RegOp::putrefv_any, t, d_temp(c, d + 1), d_temp(c, d + 3));
+                    d_op(c, RegOp::mov_any, t, d_temp(c, d + 2));
+                } else {
+                    d_op(c, RegOp::tonum_any, t, t);
+                    d_op(c, op, d_temp(c, d + 1), t);
+                    d_vput(c, d_temp(c, d + 1), atom, 0);
+                    d_ns_mirror(c, atom, d + 2);
+                }
             } else if (c->lv.kind == 2) {
                 DInst *g = &c->D->insts[c->D->ninsts - 1];
                 uint32_t k = g->k; bool pv = g->op == (uint16_t)RegOp::getpriv_any;
@@ -1941,10 +1950,17 @@ static bool d_unary(DCtx *c, int d)
         if (c->lv.kind == 1) {
             JSDirect *D = c->D;
             JSAtom atom = (JSAtom)D->insts[D->ninsts - 1].imm;
-            if (has_with_scope(c->fd, (int)D->insts[D->ninsts - 1].b)) { ok = d_bail(c, "update in a with"); break; }
-            d_op(c, op, t, t);
-            d_vput(c, t, atom, 0);
-            d_ns_mirror(c, atom, d + 1);
+            if (has_with_scope(c->fd, (int)D->insts[D->ninsts - 1].b)) {
+                D->insts[D->ninsts - 1].c = 3;
+                d_op(c, RegOp::getrefv_any, d_temp(c, d + 2), t, d_temp(c, d + 1));
+                d_op(c, op, d_temp(c, d + 2), d_temp(c, d + 2));
+                d_op(c, RegOp::putrefv_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
+                d_op(c, RegOp::mov_any, t, d_temp(c, d + 2));
+            } else {
+                d_op(c, op, t, t);
+                d_vput(c, t, atom, 0);
+                d_ns_mirror(c, atom, d + 1);
+            }
         } else if (c->lv.kind == 2) {
             DInst *g = &c->D->insts[c->D->ninsts - 1];
             uint32_t k = g->k; bool pv = g->op == (uint16_t)RegOp::getpriv_any;
@@ -2348,7 +2364,20 @@ static bool d_assign(DCtx *c, int d)
             if (!d_next(c)) {
                 ok = false;
             } else if (c->lv.kind == 1 && has_with_scope(c->fd, (int)g->b)) {
-                ok = d_bail(c, "assignment in a with");
+                JSAtom atom = (JSAtom)g->imm;
+                bool parenlhs = c->paren_lv_end == (uint32_t)D->ninsts;
+                g->c = 3;
+                d_op(c, RegOp::getrefv_any, d_temp(c, d + 2), t, d_temp(c, d + 1));
+                d_logic_skip(c, tok, d_temp(c, d + 2), lshort);
+                ok = d_assign(c, d + 2);
+                if (ok) {
+                    if (!parenlhs)
+                        d_name_anon(c, d + 2, atom);
+                    d_op(c, RegOp::putrefv_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
+                    d_bind(c, lshort);
+                    d_op(c, RegOp::mov_any, t, d_temp(c, d + 2));
+                    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                }
             } else if (c->lv.kind == 1) {
                 JSAtom atom = (JSAtom)g->imm;
                 int scope = (int)g->b;
@@ -2396,9 +2425,27 @@ static bool d_assign(DCtx *c, int d)
             JSAtom atom = (JSAtom)g->imm;
             int scope = (int)g->b;
             JSStaticType tt = (JSStaticType)g->argc;
+            bool withref = false;
             if (has_with_scope(c->fd, scope)) {
                 /* the reference is resolved before the right side runs */
-                ok = d_bail(c, "assignment in a with");
+                bool parenlhs = c->paren_lv_end == (uint32_t)D->ninsts;
+                g->c = 3;
+                withref = true;
+                if (tok == '=') {
+                    ok = d_assign(c, d + 2);
+                    if (ok && !parenlhs)
+                        d_name_anon(c, d + 2, atom);
+                } else {
+                    d_op(c, RegOp::getrefv_any, d_temp(c, d + 2), t, d_temp(c, d + 1));
+                    ok = d_assign(c, d + 3);
+                    if (ok)
+                        d_binval_at(c, oppos, cop, d_temp(c, d + 2), d_temp(c, d + 3), JSStaticType::JS_TYPE_NONE, d_ty(c, d + 3));
+                }
+                if (ok) {
+                    d_op(c, RegOp::putrefv_any, t, d_temp(c, d + 1), d_temp(c, d + 2));
+                    d_op(c, RegOp::mov_any, t, d_temp(c, d + 2));
+                    d_setty(c, d, JSStaticType::JS_TYPE_NONE);
+                }
             } else if (tok == '=') {
                 bool parenlhs = c->paren_lv_end == (uint32_t)D->ninsts;
                 D->ninsts--; /* no read of the old value */
@@ -2410,9 +2457,9 @@ static bool d_assign(DCtx *c, int d)
                 if (ok)
                     d_setty(c, d, d_binval_at(c, oppos, cop, t, d_temp(c, d + 1), d_ty(c, d), d_ty(c, d + 1)));
             }
-            if (ok && tt == JSStaticType::JS_TYPE_I32)
+            if (ok && !withref && tt == JSStaticType::JS_TYPE_I32)
                 d_setty(c, d, JSStaticType::JS_TYPE_I32); /* the checked value of an i32 variable */
-            if (ok) {
+            if (ok && !withref) {
                 DInst *p = d_new(c, 0, DK_VPUT);
                 p->a = t; p->imm = (int32_t)atom; p->b = (uint32_t)scope; p->c = 0;
                 d_ns_mirror(c, atom, d + 2);
@@ -2580,6 +2627,29 @@ static bool d_paste(DCtx *c, DInst *block, int n)
 /* the target of a destructuring element whose value is in temp V: a variable, or a nested
    pattern, followed by an optional default value. `name` is a shorthand property name
    that was already read. */
+/* in a with statement the binding of a variable target is resolved before the value is read:
+   the reference goes to temps V + 1, V + 2 */
+static void d_pat_preref(DCtx *c, int V, int mode, JSAtom name)
+{
+    JSParseState *s = c->s;
+    c->preref = false;
+    if (mode != 0 || !has_with_scope(c->fd, c->cur_scope))
+        return;
+    if (name == JS_ATOM_NULL) {
+        int nt;
+        if (s->token.val != TOK_IDENT || s->token.u.ident.is_reserved)
+            return;
+        nt = peek_token(s, FALSE);
+        if (nt != ',' && nt != '=' && nt != '}' && nt != ']')
+            return;
+        name = s->token.u.ident.atom;
+    }
+    d_atom(c, name);
+    d_vget(c, d_temp(c, V + 1), name, 3);
+    d_temp(c, V + 2);
+    c->preref = true;
+}
+
 static bool d_pat_target(DCtx *c, int V, int mode, JSAtom name)
 {
     JSParseState *s = c->s;
@@ -2616,8 +2686,7 @@ static bool d_pat_target(DCtx *c, int V, int mode, JSAtom name)
     if (mode == 1 && (name == JS_ATOM_arguments || name == JS_ATOM_eval))
         return d_bail(c, "arguments or eval"); /* a lexical declaration conflicts with a var of an eval */
     d_note_name(c, name);
-    if (mode == 0 && has_with_scope(c->fd, c->cur_scope))
-        return d_bail(c, "pattern in a with"); /* the binding is resolved before the value is read */
+    bool withref = mode == 0 && has_with_scope(c->fd, c->cur_scope);
     if (s->token.val == '=') {
         uint32_t lhas = d_label(c);
         d_op(c, RegOp::isundef_any, D_BT, d_temp(c, V));
@@ -2629,6 +2698,14 @@ static bool d_pat_target(DCtx *c, int V, int mode, JSAtom name)
     }
     if (mode == 0 && d_ns_mirror_arg(c, name) != JS_ATOM_NULL)
         return d_bail(c, "namespace destructuring");
+    if (withref) {
+        /* the reference is resolved here, after the value was read */
+        if (!c->preref)
+            d_vget(c, d_temp(c, V + 1), name, 3);
+        c->preref = false;
+        d_op(c, RegOp::putrefv_any, d_temp(c, V + 1), d_temp(c, V + 2), d_temp(c, V));
+        return true;
+    }
     d_vput(c, d_temp(c, V), name, mode);
     return true;
 }
@@ -2703,12 +2780,14 @@ static bool d_pat(DCtx *c, int d, int mode)
                     d_op(c, RegOp::ld_null_any, d_temp(c, b + 1));
                     d_op(c, RegOp::defidx_any, d_temp(c, X), d_temp(c, b), d_temp(c, b + 1));
                 }
+                d_pat_preref(c, b, mode, shorthand);
                 d_op(c, RegOp::getidx_any, d_temp(c, b), d_temp(c, d), d_temp(c, b));
             } else {
                 if (X >= 0) {
                     d_op(c, RegOp::ld_null_any, d_temp(c, b));
                     d_k(c, RegOp::deff_any, d_temp(c, X), d_temp(c, b), d_const(c, ConstKind::atom, atom));
                 }
+                d_pat_preref(c, b, mode, shorthand);
                 d_k(c, RegOp::getf_any, d_temp(c, b), d_temp(c, d), d_const(c, ConstKind::atom, atom));
             }
             D_TRY(d_pat_target(c, b, mode, shorthand));
@@ -2758,6 +2837,7 @@ static bool d_pat(DCtx *c, int d, int mode)
                     return d_bail(c, "rest must be last");
                 break;
             }
+            d_pat_preref(c, V, mode, JS_ATOM_NULL);
             nx = d_new(c, (uint16_t)RegOp::forof_next, DK_PLAIN);
             nx->a = d_temp(c, V); nx->b = d_temp(c, I); nx->label = ln;
             d_bind(c, ln);
@@ -2820,12 +2900,19 @@ static bool d_var(DCtx *c, int tok)
         }
         if (s->token.val == '=') {
             uint32_t t = d_temp(c, c->base);
-            if (tok == TOK_VAR && has_with_scope(c->fd, c->cur_scope))
-                return d_bail(c, "var initializer in a with"); /* the binding is resolved before the value */
-            D_TRY(d_next(c));
-            D_TRY(d_assign(c, c->base));
-            d_name_anon(c, c->base, atom);
-            d_vput(c, t, atom, tok == TOK_VAR ? 0 : 1);
+            if (tok == TOK_VAR && has_with_scope(c->fd, c->cur_scope)) {
+                /* the binding is resolved before the value */
+                d_vget(c, t, atom, 3);
+                D_TRY(d_next(c));
+                D_TRY(d_assign(c, c->base + 2));
+                d_name_anon(c, c->base + 2, atom);
+                d_op(c, RegOp::putrefv_any, t, d_temp(c, c->base + 1), d_temp(c, c->base + 2));
+            } else {
+                D_TRY(d_next(c));
+                D_TRY(d_assign(c, c->base));
+                d_name_anon(c, c->base, atom);
+                d_vput(c, t, atom, tok == TOK_VAR ? 0 : 1);
+            }
         } else if (s->token.val == ',' || s->token.val == ';' || s->token.val == '}' || s->got_lf) {
             if (tok == TOK_CONST)
                 return d_bail(c, "const without value");
@@ -5617,7 +5704,10 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
 
             bool get_ref = !is_put && in->thisreg == 2;
             bool del = !is_put && in->c == 2;
-            if (del)
+            bool mkref = !is_put && in->c == 3; /* a reference: the object in reg, the key in reg + 1 */
+            if (mkref)
+                scope_op = OP_scope_make_ref;
+            else if (del)
                 scope_op = OP_scope_delete_var;
             else if (is_put)
                 scope_op = in->c == 1 ? OP_scope_put_var_init : OP_scope_put_var;
@@ -5634,11 +5724,36 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                 uint32_t sc = reg + 1;
                 while (wpos + 13 <= tl && (tb[wpos] == OP_get_loc || tb[wpos] == OP_get_var_ref) &&
                        (tb[wpos + 3] == OP_with_get_var || tb[wpos + 3] == OP_with_put_var ||
-                        tb[wpos + 3] == OP_with_get_ref || tb[wpos + 3] == OP_with_delete_var)) {
+                        tb[wpos + 3] == OP_with_get_ref || tb[wpos + 3] == OP_with_delete_var ||
+                        tb[wpos + 3] == OP_with_make_ref)) {
                     if (del) { why = "delete in a with"; goto drop; }
                     int widx = tb[wpos + 1] | (tb[wpos + 2] << 8), wop = tb[wpos + 3];
                     uint32_t obj = (is_put || get_ref) ? sc : reg;
                     uint32_t lnot;
+                    if (mkref != (wop == OP_with_make_ref) || in->a >= 0x100) {
+                        why = "with access";
+                        goto drop;
+                    }
+                    if (mkref) {
+                        /* the binding is resolved now; its key is kept for the store */
+                        if (tb[wpos] == OP_get_loc) {
+                            if (widx >= D->nlocals) { why = "variable index"; goto drop; }
+                            f->emit(RegOp::mov_any, obj, (uint32_t)D->nargs + (uint32_t)widx);
+                        } else {
+                            if (widx >= fd->closure_var_count) { why = "closure index"; goto drop; }
+                            f->emit_imm(RegOp::getcv_any, obj, IR_NO_REG, widx);
+                        }
+                        if (lend == IR_NO_LABEL)
+                            lend = f->new_label();
+                        lnot = f->new_label();
+                        f->emit_k(RegOp::withhas_any, bt, obj, f->add_const(ConstKind::atom, (uint64_t)atom | ((uint64_t)tb[wpos + 12] << 32)));
+                        f->emit_jump(RegOp::jfalse_boolean, bt, IR_NO_REG, lnot);
+                        f->emit_k(RegOp::ldk_any, reg + 1, IR_NO_REG, f->add_const(ConstKind::value, s2r_val(S2R_VAL_ATOM, (uint64_t)atom)));
+                        f->emit_jump(RegOp::jmp, IR_NO_REG, IR_NO_REG, lend);
+                        f->bind(lnot);
+                        wpos += 13;
+                        continue;
+                    }
                     if (in->a >= 0x100 || (is_put ? wop != OP_with_put_var : get_ref ? wop != OP_with_get_ref : wop != OP_with_get_var)) {
                         why = "with access";
                         goto drop;
@@ -5689,6 +5804,27 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
                     f->emit_k(RegOp::delglobal, reg, IR_NO_REG, f->add_const(ConstKind::atom, (uint64_t)get_u32(tb + wpos + 1)));
                     free_bytecode_atoms(rt, ByteSpan(bc.buf, bc.size), TRUE);
                     dbuf_free(&bc);
+                    break;
+                }
+            }
+            if (mkref && r >= 0 && fd->var_count == nvars_before) {
+                /* the reference of a variable that is not in a with object */
+                int rk = -1;
+                uint32_t kc = 0;
+                if (tl - wpos == 7 && (tb[wpos] == OP_make_loc_ref || tb[wpos] == OP_make_arg_ref || tb[wpos] == OP_make_var_ref_ref)) {
+                    uint32_t mode = tb[wpos] == OP_make_loc_ref ? 0 : tb[wpos] == OP_make_arg_ref ? 1 : 2;
+                    kc = f->add_const(ConstKind::atom, (uint64_t)get_u32(tb + wpos + 1) | ((uint64_t)((mode << 16) | get_u16(tb + wpos + 5)) << 32));
+                    rk = 0;
+                } else if (tl - wpos == 5 && tb[wpos] == OP_make_var_ref) {
+                    kc = f->add_const(ConstKind::atom, (uint64_t)get_u32(tb + wpos + 1));
+                    rk = 1;
+                }
+                if (rk >= 0) {
+                    f->emit_k(rk == 0 ? RegOp::makeref_any : RegOp::makegref_any, reg, IR_NO_REG, kc);
+                    free_bytecode_atoms(rt, ByteSpan(bc.buf, bc.size), TRUE);
+                    dbuf_free(&bc);
+                    if (lend != IR_NO_LABEL)
+                        f->bind(lend);
                     break;
                 }
             }
