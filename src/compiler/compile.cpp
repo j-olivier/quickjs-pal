@@ -113,18 +113,6 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
         fd->cpool[cpool_idx] = func_obj;
     }
 
-#if defined(DUMP_BYTECODE) && (DUMP_BYTECODE & 4)
-    if (!fd->strip_debug) {
-        printf("pass 1\n");
-        dump_byte_code(ctx, 1, fd->byte_code.buf, fd->byte_code.size,
-                       NULL, fd->args, fd->arg_count, fd->vars, fd->var_count,
-                       fd->closure_var, fd->closure_var_count,
-                       fd->cpool, fd->cpool_count, fd->source,
-                       fd->label_slots, NULL);
-        printf("\n");
-    }
-#endif
-
     if (js_direct_build(ctx, fd) < 0)
         goto fail;
 
@@ -303,11 +291,6 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
 
     add_gc_object(ctx->rt, &b->header, JS_GC_OBJ_TYPE_FUNCTION_BYTECODE);
 
-#if defined(DUMP_BYTECODE) && (DUMP_BYTECODE & 1)
-    if (!fd->strip_debug) {
-        js_dump_function_bytecode(ctx, b);
-    }
-#endif
 
     if (fd->parent) {
         /* remove from parent list */

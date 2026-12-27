@@ -249,9 +249,6 @@
     <ClCompile Include="src\debug\dump.cpp">
       <Filter>src\debug</Filter>
     </ClCompile>
-    <ClCompile Include="src\debug\dump_compiler.cpp">
-      <Filter>src\debug</Filter>
-    </ClCompile>
     <ClCompile Include="src\debug\memusage.cpp">
       <Filter>src\debug</Filter>
     </ClCompile>

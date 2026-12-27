@@ -270,9 +270,6 @@
     <ClCompile Include="src\core\string.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="src\debug\dump_compiler.cpp">
-      <ExcludedFromBuild>true</ExcludedFromBuild>
-    </ClCompile>
     <ClCompile Include="src\vm\generator.cpp">
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>

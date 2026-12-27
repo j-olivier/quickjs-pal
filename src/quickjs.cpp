@@ -50,7 +50,6 @@
 #include "vm/module.cpp"
 #include "compiler/parse_module.cpp"
 #include "compiler/funcdef.cpp"
-#include "debug/dump_compiler.cpp"
 #include "compiler/resolve.cpp"
 #include "compiler/direct.cpp"
 #include "compiler/compile.cpp"

@@ -1210,7 +1210,6 @@ typedef struct CodeContext {
    variables when necessary */
 
 /* the pc2line table gives a source position for each PC value */
-static void js_direct_map_lines(JSFunctionDef *s);
 
 /* XXX: could use a more compact storage */
 /* XXX: get_line_col_cached() is slow. For more predictable
