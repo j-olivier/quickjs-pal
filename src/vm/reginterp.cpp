@@ -187,6 +187,7 @@ struct JSRegStats {
     uint32_t s2r_ops[512];
     uint32_t pd_ops[512];
     uint32_t direct_ready, direct_fallback, direct_dropped;
+    const char *last_why;
     struct { const char *why; uint32_t n; } direct_why[48];
     int ndirect_why;
 };
@@ -197,6 +198,7 @@ static void js_reg_note_direct(void *, const char *why)
 {
     JSRegStats &st = js_reg_stats;
     st.direct_dropped++;
+    st.last_why = why;
     for (int i = 0; i < st.ndirect_why; i++) {
         if (st.direct_why[i].why == why || !strcmp(st.direct_why[i].why, why)) {
             st.direct_why[i].n++;

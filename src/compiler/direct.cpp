@@ -1422,6 +1422,10 @@ static bool d_primary(DCtx *c, int d)
                 return d_bail(c, "unsupported property name");
             }
             D_TRY(d_next(c));
+            if (c->types && s->token.val == '<') {
+                /* type parameters of a method: erased */
+                if (js_skip_type_params(s)) { c->hard = true; return d_bail(c, "lexer error"); }
+            }
             if (mkind != 0 || s->token.val == '(') {
                 JSFunctionDef *ch;
                 if (s->token.val != '(')
@@ -2195,6 +2199,25 @@ static bool d_unary(DCtx *c, int d)
         c->lv.kind = 0; c->last_kind = 0;
         break;
     }
+    case '<':
+        if (c->fd->js_mode & JS_MODE_TYPES) {
+            /* <T>expr: the same as 'expr as T' */
+            JSStaticType ty;
+            if (js_parse_type(s, &ty)) { c->hard = true; ok = d_bail(c, "lexer error"); break; }
+            if (s->token.val != '>') { c->hard = true; ok = d_bail(c, "type assertion"); break; }
+            if (!d_next(c) || !d_unary(c, d)) { ok = false; break; }
+            if (ty == JSStaticType::JS_TYPE_I32) {
+                d_ldk_int(c, d_temp(c, d + 1), 0);
+                d_setty(c, d, d_binval(c, RegOp::bor_any, t, d_temp(c, d + 1), d_ty(c, d), JSStaticType::JS_TYPE_I32));
+            } else if (ty == JSStaticType::JS_TYPE_F64) {
+                d_op(c, RegOp::plus_any, t, t);
+                d_setty(c, d, JSStaticType::JS_TYPE_F64);
+            }
+            c->lv.kind = 0; c->last_kind = 0;
+            break;
+        }
+        ok = d_postfix(c, d);
+        break;
     default:
         ok = d_postfix(c, d);
         break;
@@ -2378,6 +2401,16 @@ static DInst *d_last_getidx(DCtx *c, int d)
 static DInst *d_getidx_rmw(DCtx *c, int d)
 {
     JSDirect *D = c->D;
+    if (c->types && c->lv_idx == JSStaticType::JS_TYPE_I32 && D->ninsts >= 3 &&
+        (c->lv_obj == JSStaticType::JS_TYPE_F64ARR || c->lv_obj == JSStaticType::JS_TYPE_I32ARR) &&
+        D->insts[D->ninsts - 3].op == (uint16_t)RegOp::unbox_i32 &&
+        D->insts[D->ninsts - 2].op == (uint16_t)(c->lv_obj == JSStaticType::JS_TYPE_F64ARR ? RegOp::getel_f64 : RegOp::getel_i32) &&
+        D->insts[D->ninsts - 1].op == (uint16_t)(c->lv_obj == JSStaticType::JS_TYPE_F64ARR ? RegOp::box_f64 : RegOp::box_i32)) {
+        /* a read-modify-write goes through the generic element access */
+        uint32_t t = d_temp(c, d);
+        D->ninsts -= 3;
+        d_op(c, RegOp::getidx_any, t, t, d_temp(c, d + 1));
+    }
     if (!d_last_getidx(c, d))
         return NULL;
     DInst save = D->insts[D->ninsts - 1];
@@ -3787,6 +3820,19 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
         if (s->token.val == '@')
             D_TRY(d_decorators(c, d + 3, mdec, &nmdec));
         if (c->types && js_skip_member_modifiers(s, &mflags)) { c->hard = true; return d_bail(c, "lexer error"); }
+        if (c->types && s->token.val == '[') {
+            int r = js_is_index_signature(s);
+            if (r < 0) { c->hard = true; return d_bail(c, "lexer error"); }
+            if (r) {
+                /* index signature: erased */
+                JSStaticType ist;
+                if (js_skip_type_group(s, 0) || s->token.val != ':' || js_parse_type(s, &ist) || js_parse_expect_semi(s)) {
+                    c->hard = true;
+                    return d_bail(c, "lexer error");
+                }
+                continue;
+            }
+        }
         if (s->token.val == TOK_STATIC && !d_class_next_is_name(c)) {
             is_static = true;
             D_TRY(d_next(c));
@@ -6296,7 +6342,9 @@ static int js_direct_build(JSContext *ctx, JSFunctionDef *fd)
             if (in->kind == DK_VGET && in->thisreg == 1 && (fd->js_mode & JS_MODE_TYPES)) {
                 /* a call target: the signature assumed when the call was emitted
                    (its result type) must be the one of the variable found here */
-                if (d_actual_sig(fd, kind, idx) != in->sig) {
+                /* a call emitted untyped (signature not known yet: recursion, a function
+                   declared later) is sound, the callee checks its own arguments */
+                if (in->sig && d_actual_sig(fd, kind, idx) != in->sig) {
                     why = "typed callee";
                     goto drop;
                 }

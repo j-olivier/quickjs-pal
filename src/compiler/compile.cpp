@@ -134,6 +134,11 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
             goto fail;
         stack_size = 0;
     } else {
+    if (ctx->rt->direct == 3) {
+        /* no stack fallback: a construct direct emission cannot compile is an error */
+        ctx->ThrowSyntaxError("unsupported construct in direct emission (%s)", js_reg_stats.last_why ? js_reg_stats.last_why : "?");
+        goto fail;
+    }
     if (resolve_variables(ctx, fd))
         goto fail;
 
