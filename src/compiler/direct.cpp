@@ -5459,7 +5459,7 @@ static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
         return false;
     if (rt->direct == 1 && !(fd->js_mode & JS_MODE_TYPES))
         return false;
-    if (fd->is_eval && ((fd->func_kind != JS_FUNC_NORMAL && !(fd->module && fd->func_kind == JS_FUNC_ASYNC)) || (fd->eval_ret_idx < 0 && !fd->module)))
+    if (fd->is_eval && ((fd->func_kind != JS_FUNC_NORMAL && fd->func_kind != JS_FUNC_ASYNC) || (fd->eval_ret_idx < 0 && !fd->module)))
         why = "ineligible: eval code";
     else if (fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT &&
         fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_VAR &&
@@ -5582,7 +5582,13 @@ static int js_direct_function(JSParseState *s, JSFunctionDef *fd,
     if (!c.why && !c.hard && c.child_it != &fd->child_list)
         d_bail(&c, "unconsumed function");
     if (!c.why && !c.hard) {
-        if (top && fd->eval_ret_idx >= 0)
+        if (top && fd->eval_ret_idx >= 0 && fd->func_kind == JS_FUNC_ASYNC) {
+            /* async eval code (top-level await): the value is wrapped so that a promise is not adopted */
+            uint32_t wt = d_temp(&c, c.base);
+            d_op(&c, RegOp::new_object, wt);
+            d_k(&c, RegOp::deff_any, wt, D_ARG(D->nargs + fd->eval_ret_idx), d_const(&c, ConstKind::atom, d_atom(&c, JS_ATOM_value)));
+            d_final_return(&c, wt);
+        } else if (top && fd->eval_ret_idx >= 0)
             d_final_return(&c, D_ARG(D->nargs + fd->eval_ret_idx));
         else
             d_ret_void(&c);

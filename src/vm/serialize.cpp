@@ -135,7 +135,7 @@ enum class BCTagEnum : uint8_t {
     BC_TAG_OBJECT_REFERENCE,
 };
 
-#define BC_VERSION 6
+#define BC_VERSION 7
 
 typedef struct BCWriterState {
     JSContext *ctx;
@@ -344,6 +344,57 @@ static void bc_byte_swap(Span<uint8_t> bc)
     }
 }
 
+/* The code of a function is its register IR (see compiler/ir.h). Registers, constants,
+   instructions and labels are written in the order they were built, so the reader replays
+   them through the checked IR builder: an ill-formed stream cannot produce an ill-typed IR,
+   and the first call still runs the verifier on the encoded code. Absent operands are
+   written as 0, a register or index as its value + 1. */
+static void bc_put_opnd(BCWriterState *s, uint32_t v)
+{
+    bc_put_leb128(s, v == IR_NO_REG ? 0 : v + 1);
+}
+
+static int bc_put_ir(BCWriterState *s, const IRFunc *f)
+{
+    uint32_t i, j;
+    bc_put_leb128(s, f->nregs);
+    for (i = 0; i < f->nregs; i++)
+        bc_put_u8(s, (uint8_t)f->reg_types[i]);
+    bc_put_leb128(s, f->nconsts);
+    for (i = 0; i < f->nconsts; i++) {
+        const IRConst *k = &f->consts[i];
+        bc_put_u8(s, (uint8_t)k->kind);
+        if (k->kind == ConstKind::atom) {
+            if (bc_put_atom(s, (JSAtom)(uint32_t)k->payload))
+                return -1;
+            bc_put_leb128(s, (uint32_t)(k->payload >> 32));
+        } else {
+            bc_put_u64(s, k->payload);
+        }
+    }
+    bc_put_leb128(s, f->nlabels);
+    for (i = 0; i < f->nlabels; i++)
+        bc_put_leb128(s, (uint32_t)(f->label_pos[i] + 1));
+    bc_put_leb128(s, f->ninsts);
+    for (i = 0; i < f->ninsts; i++) {
+        const IRInst *in = &f->insts[i];
+        bc_put_leb128(s, in->op);
+        bc_put_opnd(s, in->a);
+        bc_put_opnd(s, in->b);
+        bc_put_opnd(s, in->c);
+        bc_put_sleb128(s, in->imm);
+        bc_put_opnd(s, in->k);
+        bc_put_opnd(s, in->label);
+        bc_put_opnd(s, in->callee);
+        bc_put_opnd(s, in->thisreg);
+        bc_put_leb128(s, in->src_pc);
+        bc_put_leb128(s, in->argc);
+        for (j = 0; j < in->argc; j++)
+            bc_put_leb128(s, f->args[in->args_off + j]);
+    }
+    return 0;
+}
+
 static int JS_WriteFunctionBytecode(BCWriterState *s,
                                     const uint8_t *bc_buf1, int bc_len)
 {
@@ -519,7 +570,12 @@ static int JS_WriteFunctionTag(BCWriterState *s, JSValueConst obj)
         bc_put_u16(s, flags);
     }
 
-    if (JS_WriteFunctionBytecode(s, b->byte_code_buf, b->byte_code_len))
+    if (!b->direct_ir) {
+        /* the register code is consumed when the function first runs */
+        s->ctx->ThrowTypeError("cannot serialize a function that has already run");
+        goto fail;
+    }
+    if (bc_put_ir(s, b->direct_ir))
         goto fail;
 
     if (b->has_debug) {
@@ -1243,6 +1299,190 @@ static int bc_check_opcodes(BCReaderState *s, ByteSpan bc)
     return 0;
 }
 
+static int bc_get_opnd(BCReaderState *s, uint32_t *pv)
+{
+    uint32_t v;
+    if (bc_get_leb128(s, &v))
+        return -1;
+    *pv = v == 0 ? IR_NO_REG : v - 1;
+    return 0;
+}
+
+static int bc_ir_error(BCReaderState *s)
+{
+    if (!s->error_state)
+        s->ctx->ThrowSyntaxError("invalid bytecode");
+    return s->error_state = -1;
+}
+
+/* read the register IR written by bc_put_ir through the checked builder */
+static int JS_ReadFunctionIR(BCReaderState *s, JSFunctionBytecode *b,
+                             int byte_code_offset, uint32_t bc_len)
+{
+    JSContext *ctx = s->ctx;
+    JSRuntime *rt = ctx->rt;
+    RegAllocator al = { rt, js_reg_alloc_cb };
+    IRFunc *f;
+    uint32_t n, i, j, v;
+    uint8_t v8;
+    uint32_t *argv = NULL, argv_cap = 0;
+    int ret = -1;
+
+    if (s->is_rom_data) {
+        /* the code is rebuilt in the heap: there is no room for it in a read-only function */
+        ctx->ThrowSyntaxError("read-only bytecode is not supported");
+        return s->error_state = -1;
+    }
+    b->byte_code_buf = (uint8_t *)(void *)((uint8_t*)b + byte_code_offset);
+    b->byte_code_len = 0;
+    f = (IRFunc *)rt->Mallocz(sizeof(IRFunc));
+    if (!f)
+        return -1;
+    f->init(al);
+    if (bc_get_leb128(s, &n) || n > IR_MAX_REGS)
+        goto bad;
+    for (i = 0; i < n; i++) {
+        if (bc_get_u8(s, &v8))
+            goto fail;
+        if (v8 == 0 || v8 > (uint8_t)RegType::ref || f->new_reg((RegType)v8) == IR_NO_REG)
+            goto bad;
+    }
+    if (bc_get_leb128(s, &n) || n > IR_MAX_CONSTS)
+        goto bad;
+    for (i = 0; i < n; i++) {
+        uint64_t payload;
+        if (bc_get_u8(s, &v8))
+            goto fail;
+        if (v8 > (uint8_t)ConstKind::i64)
+            goto bad;
+        if ((ConstKind)v8 == ConstKind::atom) {
+            JSAtom atom;
+            uint32_t hi;
+            uint32_t *na;
+            if (bc_get_atom(s, &atom))
+                goto fail;
+            na = (uint32_t *)rt->Realloc(b->direct_atoms, ((size_t)b->direct_natoms + 1) * sizeof(uint32_t));
+            if (!na) {
+                ctx->FreeAtom(atom);
+                goto fail;
+            }
+            b->direct_atoms = na;
+            b->direct_atoms[b->direct_natoms++] = atom;
+            if (bc_get_leb128(s, &hi))
+                goto fail;
+            payload = (uint64_t)atom | ((uint64_t)hi << 32);
+        } else if (bc_get_u64(s, &payload)) {
+            goto fail;
+        }
+        if (f->add_const((ConstKind)v8, payload) == ~0u)
+            goto bad;
+    }
+    {
+        uint32_t nlabels;
+        uint32_t *lpos;
+        if (bc_get_leb128(s, &nlabels) || nlabels > IR_MAX_LABELS)
+            goto bad;
+        lpos = (uint32_t *)rt->Mallocz(((size_t)nlabels + 1) * sizeof(uint32_t));
+        if (!lpos)
+            goto fail;
+        for (i = 0; i < nlabels; i++) {
+            if (bc_get_leb128(s, &lpos[i]) || f->new_label() == IR_NO_LABEL) {
+                rt->Free(lpos);
+                goto bad;
+            }
+        }
+        if (bc_get_leb128(s, &n) || n > IR_MAX_INSTS) {
+            rt->Free(lpos);
+            goto bad;
+        }
+        for (i = 0; i < n; i++) {
+            uint32_t op, a, bb, c, k, label, callee, thisreg, src_pc, argc;
+            int32_t imm;
+            for (j = 0; j < nlabels; j++)
+                if (lpos[j] == i + 1 && !f->bind(j))
+                    break;
+            if (j < nlabels) {
+                rt->Free(lpos);
+                goto bad;
+            }
+            if (bc_get_leb128(s, &op) || bc_get_opnd(s, &a) || bc_get_opnd(s, &bb) || bc_get_opnd(s, &c) ||
+                bc_get_sleb128(s, &imm) || bc_get_opnd(s, &k) || bc_get_opnd(s, &label) ||
+                bc_get_opnd(s, &callee) || bc_get_opnd(s, &thisreg) || bc_get_leb128(s, &src_pc) ||
+                bc_get_leb128(s, &argc)) {
+                rt->Free(lpos);
+                goto fail;
+            }
+            if (op >= (uint32_t)RegOp::count || argc > IR_MAX_REGS) {
+                rt->Free(lpos);
+                goto bad;
+            }
+            if (argc > argv_cap) {
+                uint32_t *na = (uint32_t *)rt->Realloc(argv, (size_t)argc * sizeof(uint32_t));
+                if (!na) {
+                    rt->Free(lpos);
+                    goto fail;
+                }
+                argv = na;
+                argv_cap = argc;
+            }
+            for (j = 0; j < argc; j++) {
+                if (bc_get_leb128(s, &argv[j])) {
+                    rt->Free(lpos);
+                    goto fail;
+                }
+            }
+            f->cur_src_pc = src_pc;
+            switch (reg_op_info((uint16_t)op).cls) {
+            case InstClass::RI: case InstClass::RRI:
+                f->emit_imm((RegOp)op, a, bb, imm);
+                break;
+            case InstClass::RK: case InstClass::RRK:
+                f->emit_k((RegOp)op, a, bb, k);
+                break;
+            case InstClass::J: case InstClass::RJ: case InstClass::RRJ:
+                f->emit_jump((RegOp)op, a, bb, label);
+                break;
+            case InstClass::CALL:
+                f->emit_call((RegOp)op, a, callee, thisreg, argv, argc, k);
+                break;
+            default:
+                f->emit((RegOp)op, a, bb, c);
+                break;
+            }
+            if (!f->ok()) {
+                rt->Free(lpos);
+                goto bad;
+            }
+        }
+        for (j = 0; j < nlabels; j++)
+            if (lpos[j] == n + 1 && !f->bind(j))
+                break;
+        rt->Free(lpos);
+        if (j < nlabels)
+            goto bad;
+    }
+    /* the pc of an instruction is its index: the buffer only covers the indexes */
+    if (bc_len < f->ninsts + 2)
+        goto bad;
+    memset(b->byte_code_buf, OP_return_undef, bc_len);
+    b->byte_code_len = (int)bc_len;
+    b->direct_ir = f;
+    f = NULL;
+    ret = 0;
+    goto done;
+ bad:
+    bc_ir_error(s);
+ fail:
+ done:
+    rt->Free(argv);
+    if (f) {
+        f->destroy();
+        rt->Free(f);
+    }
+    (void)v;
+    return ret;
+}
+
 static int JS_ReadFunctionBytecode(BCReaderState *s, JSFunctionBytecode *b,
                                    int byte_code_offset, uint32_t bc_len)
 {
@@ -1546,7 +1786,7 @@ static JSValue JS_ReadFunctionTag(BCReaderState *s)
     }
     {
         bc_read_trace(s, "bytecode {\n");
-        if (JS_ReadFunctionBytecode(s, b, byte_code_offset, b->byte_code_len))
+        if (JS_ReadFunctionIR(s, b, byte_code_offset, b->byte_code_len))
             goto fail;
         bc_read_trace(s, "}\n");
     }
