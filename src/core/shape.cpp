@@ -698,6 +698,24 @@ JSValue JSContext::NewObject()
 void js_function_set_properties(JSContext *ctx, JSValueConst func_obj,
                                        JSAtom name, int len)
 {
+    JSObject *fp = JS_VALUE_GET_OBJ(func_obj);
+    if (fp->shape->prop_count == 0 && fp->extensible && !fp->is_exotic) {
+        /* fresh function object: append the properties without the generic define path */
+        JSProperty *pr = add_property(ctx, fp, JS_ATOM_length, JS_PROP_CONFIGURABLE);
+        if (!pr)
+            return;
+        pr->u.value = ctx->NewInt32(len);
+        JSValue n = ctx->AtomToString(name);
+        if (JS_IsException(n))
+            return;
+        pr = add_property(ctx, fp, JS_ATOM_name, JS_PROP_CONFIGURABLE);
+        if (!pr) {
+            ctx->FreeValue(n);
+            return;
+        }
+        pr->u.value = n;
+        return;
+    }
     /* ES6 feature non compatible with ES5.1: length is configurable */
     ctx->DefinePropertyValue(func_obj, JS_ATOM_length, ctx->NewInt32(len),
                            JS_PROP_CONFIGURABLE);
