@@ -79,6 +79,100 @@ struct JSVMCode {
 
 #define RO(name) ((uint16_t)IROp::name)
 
+#ifdef JS_VM_PROFILE
+/* Profiling build only (-DJS_VM_PROFILE): sampled time per opcode (including the C
+   helpers an opcode calls). Add -DJS_VM_PROFILE_COUNTS for dynamic opcode counts and
+   opcode pairs (slower: the counters disturb the timings). */
+#include <windows.h>
+#define PROF_N 1024
+static uint64_t prof_cnt[PROF_N];
+static uint32_t prof_pair[PROF_N][PROF_N];
+static uint64_t prof_ticks[PROF_N + 1];
+static uint64_t prof_calls;
+static volatile uint32_t prof_cur = PROF_N;
+static uint32_t prof_prev;
+static volatile int prof_stop;
+static int prof_started;
+
+static DWORD WINAPI prof_sampler(LPVOID)
+{
+    LARGE_INTEGER f, t, next;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&next);
+    while (!prof_stop) {
+        next.QuadPart += f.QuadPart / 20000; /* 50 us */
+        do { QueryPerformanceCounter(&t); } while (t.QuadPart < next.QuadPart && !prof_stop);
+        prof_ticks[prof_cur]++;
+    }
+    return 0;
+}
+static inline void prof_hit(uint32_t o)
+{
+    if (unlikely(!prof_started)) {
+        prof_started = 1;
+        CreateThread(NULL, 0, prof_sampler, NULL, 0, NULL);
+    }
+    prof_cur = o;
+#ifdef JS_VM_PROFILE_COUNTS
+    if (o < PROF_N) {
+        prof_cnt[o]++;
+        prof_pair[prof_prev][o]++;
+        prof_prev = o;
+    }
+#endif
+}
+static const char *prof_name(uint32_t o)
+{
+    static const char *const ldk[] = { "ldk_int", "ldk_cpool", "ldk_bool", "ldk_atom", "ldk_empty" };
+    if (o < (uint32_t)IROp::count)
+        return op_table[o].name;
+    if (o - (uint32_t)IROp::count < 5)
+        return ldk[o - (uint32_t)IROp::count];
+    if (o >= 1000 && o < 1010) {
+        static const char *const v[] = { "[call prologue]", "[call epilogue]", "[getf slow]", "[setf slow]", "[call non-bytecode]", "[ldglobal slow]", "[prologue: args+init]", "[epilogue: free regs]", "[prologue: frame setup]", "[unused]" };
+        return v[o - 1000];
+    }
+    return "?";
+}
+static void prof_dump(JSPal *pal)
+{
+    uint64_t tot = 0, ttot = 0;
+    uint32_t i, j, k;
+    prof_stop = 1;
+    for (i = 0; i < PROF_N; i++) { tot += prof_cnt[i]; }
+    for (i = 0; i <= PROF_N; i++) { ttot += prof_ticks[i]; }
+    jspal_printf(pal, "\nprofile: %llu instructions, %llu samples (50us)\n", (unsigned long long)tot, (unsigned long long)ttot);
+    jspal_printf(pal, "%-18s %12s %6s %8s %6s %8s\n", "op", "count", "%", "samples", "%t", "t/inst");
+    for (k = 0; k < 30; k++) {
+        uint64_t best = 0; uint32_t bi = PROF_N;
+        for (i = 0; i < PROF_N; i++)
+            if (prof_ticks[i] > best) { best = prof_ticks[i]; bi = i; }
+        if (bi == PROF_N) break;
+        jspal_printf(pal, "%-18s %12llu %5.1f%% %8llu %5.1f%% %8.2f\n", prof_name(bi), (unsigned long long)prof_cnt[bi],
+                     100.0 * prof_cnt[bi] / (tot ? tot : 1), (unsigned long long)best, 100.0 * best / (ttot ? ttot : 1),
+                     prof_cnt[bi] ? best * 50000.0 / prof_cnt[bi] : 0.0);
+        prof_ticks[bi] = 0;
+    }
+    jspal_printf(pal, "\ntop opcode pairs (previous -> next):\n");
+    for (k = 0; k < 30; k++) {
+        uint32_t best = 0, bi = 0, bj = 0;
+        for (i = 0; i < PROF_N; i++)
+            for (j = 0; j < PROF_N; j++)
+                if (prof_pair[i][j] > best) { best = prof_pair[i][j]; bi = i; bj = j; }
+        if (!best) break;
+        jspal_printf(pal, "%-18s -> %-18s %12u %5.1f%%\n", prof_name(bi), prof_name(bj), best, 100.0 * best / (tot ? tot : 1));
+        prof_pair[bi][bj] = 0;
+    }
+    jspal_printf(pal, "calls: %llu\n", (unsigned long long)prof_calls);
+}
+#define PROF_HIT(o) prof_hit(o)
+#define PROF_SET(o) (prof_cur = (o))
+#else
+#define PROF_SET(o) ((void)0)
+#define PROF_HIT(o) ((void)0)
+#endif
+
+
 static void *js_vm_alloc_cb(void *opaque, void *ptr, size_t size)
 {
     JSRuntime *rt = (JSRuntime *)opaque;
@@ -827,6 +921,9 @@ void JS_VMDumpStats(JSRuntime *rt)
 {
     JSPal *pal = rt->GetRuntimePal();
     const JSVMStats &s = js_vm_stats;
+#ifdef JS_VM_PROFILE
+    prof_dump(pal);
+#endif
     jspal_printf(pal, "regvm: functions ready=%u s2r_fail=%u verify_fail=%u predecode_fail=%u\n",
                  s.ready, s.s2r_fail, s.verify_fail, s.predecode_fail);
     jspal_printf(pal, "regvm: copy propagation replaced=%u removed=%u skipped=%u\n",
@@ -1084,6 +1181,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
     JSRuntime *rt = caller_ctx->rt;
     JSContext *ctx = b->realm;
     JSVMCode *rc = b->vm_code;
+    PROF_SET(1000);
     const RXInst *insts = rc->insts;
     const RXInst *ip = insts;
     const RXInst *in;
@@ -1125,6 +1223,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
     if (!regs)
         return caller_ctx->ThrowStackOverflow();
     argbuf = regs + nregs;
+    PROF_SET(1006);
 
     if (steal && !rc->keep_argv) {
         /* the caller passed owned values and frees what is left in argv */
@@ -1143,6 +1242,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
     for (; i < nregs; i++)
         regs[i] = JS_UNDEFINED;
 
+    PROF_SET(1008);
     sf->js_mode = b->js_mode;
     sf->cur_func = (JSValue)func_obj;
     sf->arg_count = (int)nargs;
@@ -1171,6 +1271,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
   resume:
     for (;;) {
         in = ip++;
+        PROF_HIT(in->op);
         switch (in->op) {
         case RO(nop):
             break;
@@ -2297,6 +2398,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
                 }
             }
             SETPC();
+            PROF_SET(1002);
             v = js_vm_getf_slow(ctx, ic, o, (JSAtom)in->x);
             if (unlikely(JS_IsException(v)))
                 goto exception;
@@ -2314,6 +2416,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
                 }
             }
             SETPC();
+            PROF_SET(1003);
             if (js_vm_setf_slow(ctx, ic, obj, (JSAtom)in->x, RB) < 0)
                 goto exception;
             break;
@@ -2579,6 +2682,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
                     }
                 }
             }
+            PROF_SET(1004);
             switch ((IROp)in->op) {
             case IROp::callm:
                 r = JS_CallInternal(ctx, RB, RC, JS_UNDEFINED, call_argc, argbuf, 0);
@@ -3031,6 +3135,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
     }
     ret_val = JS_EXCEPTION;
  done:
+    PROF_SET(1001);
     if (as) {
         /* the driver closes the variables and frees the frame */
         sf->cur_sp = regs + nregs + as->argc + 1;
@@ -3040,6 +3145,7 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
     }
     if (unlikely(b->var_ref_count != 0))
         close_var_refs(rt, b, sf);
+    PROF_SET(1007);
     for (i = 0; i < nregs; i++)
         ctx->FreeValue(regs[i]);
     rt->call_stack_top = (uint8_t *)regs;
