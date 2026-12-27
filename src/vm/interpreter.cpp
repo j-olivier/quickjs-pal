@@ -2769,6 +2769,14 @@ static JSValue js_vm_call(JSContext *caller_ctx, JSValueConst func_obj,
                             }
                             goto call_ret;
                         }
+                    } else if (fp->class_id == JS_CLASS_C_FUNCTION) {
+                        /* a native function borrows its arguments: no copy of the references */
+                        for (int j = 0; j < call_argc; j++)
+                            argbuf[j] = regs[ap[j]];
+                        PROF_SET(1004);
+                        r = js_call_c_function(ctx, fv, in->op == RO(callm) ? RC : JS_UNDEFINED,
+                                               call_argc, (JSValueConst *)argbuf, 0);
+                        goto call_ret;
                     }
                 }
             }
