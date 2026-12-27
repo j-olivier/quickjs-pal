@@ -4121,6 +4121,11 @@ static bool d_class_body(DCtx *c, int d, bool is_expr)
             D_TRY(d_semi(c));
             continue;
         }
+        if (c->types && s->token.val == '?' && key != JS_ATOM_NULL) {
+            int nt = peek_token(s, FALSE);
+            if (nt == '(' || nt == '<')
+                D_TRY(d_next(c)); /* an optional method */
+        }
         if (s->token.val != '(' && !(c->types && s->token.val == '<'))
             return d_bail(c, "field");
         if (c->types && (s->token.val == '(' || s->token.val == '<')) {
@@ -5467,7 +5472,17 @@ static bool d_params_in(DCtx *c, const JSParsePos *pstart, int arg_scope)
         if (c->types) {
             const uint8_t *p0 = s->token.ptr;
             int mflags = 0;
-            if (s->token.val == TOK_THIS) return d_bail(c, "this parameter");
+            if (s->token.val == TOK_THIS) {
+                /* the erased 'this' parameter */
+                JSStaticType tt;
+                D_TRY(d_next(c));
+                if (s->token.val == ':' && js_parse_type(s, &tt)) { c->hard = true; return d_bail(c, "lexer error"); }
+                if (s->token.val == ')')
+                    break;
+                if (s->token.val != ',') return d_bail(c, "this parameter");
+                D_TRY(d_next(c));
+                continue;
+            }
             if (js_skip_member_modifiers(s, &mflags)) { c->hard = true; return d_bail(c, "lexer error"); }
             if (s->token.ptr != p0 && !fd->has_param_props) return d_bail(c, "parameter property");
         }
