@@ -1,5 +1,5 @@
 #include "compiler/regtype.h"
-#include "compiler/stack2reg.h"
+#include "compiler/ir.h"
 #include <string.h>
 
 namespace {

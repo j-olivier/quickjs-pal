@@ -128,41 +128,14 @@ static JSValue js_create_function(JSContext *ctx, JSFunctionDef *fd)
     if (js_direct_build(ctx, fd) < 0)
         goto fail;
 
-    if (ctx->rt->direct == 3 && fd->direct && fd->direct->ir &&
-        fd->var_count == fd->direct->nlocals && fd->arg_count == fd->direct->nargs) {
-        if (js_direct_finish(ctx, fd))
-            goto fail;
-        stack_size = 0;
-    } else {
-    if (ctx->rt->direct == 3) {
-        /* no stack fallback: a construct direct emission cannot compile is an error */
+    if (!(fd->direct && fd->direct->ir && fd->var_count == fd->direct->nlocals && fd->arg_count == fd->direct->nargs)) {
+        /* there is no other code generator: a construct direct emission cannot compile is an error */
         ctx->ThrowSyntaxError("unsupported construct in direct emission (%s)", js_reg_stats.last_why ? js_reg_stats.last_why : "?");
         goto fail;
     }
-    if (resolve_variables(ctx, fd))
+    if (js_direct_finish(ctx, fd))
         goto fail;
-
-#if defined(DUMP_BYTECODE) && (DUMP_BYTECODE & 2)
-    if (!fd->strip_debug) {
-        printf("pass 2\n");
-        dump_byte_code(ctx, 2, fd->byte_code.buf, fd->byte_code.size,
-                       NULL, fd->args, fd->arg_count, fd->vars, fd->var_count,
-                       fd->closure_var, fd->closure_var_count,
-                       fd->cpool, fd->cpool_count, fd->source,
-                       fd->label_slots, NULL);
-        printf("\n");
-    }
-#endif
-
-    if (resolve_labels(ctx, fd))
-        goto fail;
-
-    if (compute_stack_size(ctx, fd, &stack_size) < 0)
-        goto fail;
-
-    if (js_resolve_types(ctx, fd, stack_size) < 0)
-        goto fail;
-    }
+    stack_size = 0;
 
     if (fd->strip_debug) {
         function_size = offsetof(JSFunctionBytecode, debug);

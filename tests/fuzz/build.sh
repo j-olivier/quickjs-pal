@@ -6,7 +6,7 @@
 #
 # <outdir> gets: qjs-san.exe (qjs with ASan+UBSan) and, in 'fuzz' mode, one
 # libFuzzer executable per target (fuzz-eval, fuzz-bytecode, fuzz-regexp,
-# fuzz-json, fuzz-regverify, fuzz-stack2reg). Includes Intl/Temporal.
+# fuzz-json, fuzz-regverify). Includes Intl/Temporal.
 set -e
 OUT=${1:?usage: build.sh <outdir> [san|fuzz]}
 MODE=${2:-san}
@@ -26,7 +26,7 @@ CFLAGS="$COV -g -O1 -fno-omit-frame-pointer -fwrapv -w -Isrc $SAN \
 
 LIB_SRCS="src/quickjs.cpp src/pal/pal.cpp src/util/dtoa.cpp src/regexp/libregexp.cpp src/unicode/libunicode.cpp src/util/cutils.cpp
   $(ls src/builtins/*.cpp | grep -v json.cpp) src/debug/dump.cpp src/debug/memusage.cpp
-  src/vm/regcode.cpp src/vm/reginst.cpp src/vm/regverify.cpp src/compiler/ir.cpp src/compiler/stack2reg.cpp src/compiler/regopt.cpp src/compiler/regtype.cpp
+  src/vm/regcode.cpp src/vm/reginst.cpp src/vm/regverify.cpp src/compiler/ir.cpp src/compiler/regopt.cpp src/compiler/regtype.cpp
   $(ls src/builtins/intl/*.cpp src/builtins/temporal/*.cpp)"
 QJS_SRCS="src/tools/qjs.cpp $OUT/gen/repl.c src/libc/libc.cpp src/libc/libc-pal.cpp src/tools/run-test262.cpp src/tools/zip.cpp"
 
@@ -63,14 +63,4 @@ if [ "$MODE" = fuzz ]; then
   "$CC" $CFLAGS -std=gnu++17 -fno-exceptions -fno-rtti -c tests/fuzz/fuzz_regverify.cpp -o "$OUT/obj/fuzz-regverify.o"
   "$CC" $SAN -fsanitize=fuzzer -o "$OUT/fuzz-regverify.exe" "$OUT/obj/fuzz-regverify.o" $VOBJS "$RT"
   echo "built $OUT/fuzz-regverify.exe"
-  # the converter fuzzer: converter, IR builder and verifier, no engine
-  CSRC="src/compiler/stack2reg.cpp src/compiler/ir.cpp"
-  COBJS="$VOBJS"
-  for f in $CSRC; do
-    o="$OUT/obj/$(basename ${f%.cpp}).s2r.o"
-    "$CC" $CFLAGS -std=gnu++17 -fno-exceptions -fno-rtti -c $f -o "$o"; COBJS="$COBJS $o"
-  done
-  "$CC" $CFLAGS -std=gnu++17 -fno-exceptions -fno-rtti -c tests/fuzz/fuzz_stack2reg.cpp -o "$OUT/obj/fuzz-stack2reg.o"
-  "$CC" $SAN -fsanitize=fuzzer -o "$OUT/fuzz-stack2reg.exe" "$OUT/obj/fuzz-stack2reg.o" $COBJS "$RT"
-  echo "built $OUT/fuzz-stack2reg.exe"
 fi

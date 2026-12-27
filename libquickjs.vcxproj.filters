@@ -288,9 +288,6 @@
     <ClCompile Include="src\compiler\ir.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
-    <ClCompile Include="src\compiler\stack2reg.cpp">
-      <Filter>src\compiler</Filter>
-    </ClCompile>
     <ClCompile Include="src\compiler\regopt.cpp">
       <Filter>src\compiler</Filter>
     </ClCompile>
@@ -384,9 +381,6 @@
       <Filter>src\vm</Filter>
     </ClInclude>
     <ClInclude Include="src\compiler\ir.h">
-      <Filter>src\compiler</Filter>
-    </ClInclude>
-    <ClInclude Include="src\compiler\stack2reg.h">
       <Filter>src\compiler</Filter>
     </ClInclude>
     <ClInclude Include="src\compiler\regopt.h">

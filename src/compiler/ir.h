@@ -86,6 +86,24 @@ struct IRFunc {
 
 void ir_free_words(const IRAllocator &al, uint32_t *words);
 
+#ifndef JS_REG_MAX_HANDLERS
+#define JS_REG_MAX_HANDLERS 64 /* active exception handlers of one register frame */
+#endif
+
+/* Value constants (ConstKind::value) carry a tag in bits 32..39 and data in the low 32 bits. */
+enum {
+    S2R_VAL_INT = 0,    /* data = int32 */
+    S2R_VAL_CPOOL = 1,  /* data = index in the function constant pool */
+    S2R_VAL_BOOL = 2,   /* data = 0 or 1 */
+    S2R_VAL_ATOM = 3,   /* data = atom */
+    S2R_VAL_EMPTY_STRING = 4,
+};
+
+inline uint64_t s2r_val(uint32_t tag, uint32_t data)
+{
+    return ((uint64_t)tag << 32) | data;
+}
+
 /* Disassembly of an IR instruction (virtual registers, labels as L<n>). */
 void ir_dump_inst(const IRFunc &f, uint32_t index, char *buf, size_t size);
 

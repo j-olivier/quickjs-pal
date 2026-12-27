@@ -24,7 +24,7 @@
 #include "vm/reginst.h"
 #include "vm/regverify.h"
 #include "compiler/ir.h"
-#include "compiler/stack2reg.h"
+#include "compiler/ir.h"
 #include "compiler/regopt.h"
 #include "compiler/regtype.h"
 
@@ -622,12 +622,10 @@ static void js_reg_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
     JSRuntime *rt = ctx->rt;
     RegAllocator al = { rt, js_reg_alloc_cb };
     IRFunc f;
-    S2RInput in;
-    S2RResult res;
+    struct { uint32_t nparams; bool uses_mapped_args; } res;
     uint32_t *atoms = NULL, *words = NULL, nwords = 0;
     ConstKind *kinds = NULL;
     JSRegCode *rc = NULL;
-    int i;
 
     b->reg_state = JS_REG_UNSUPPORTED;
     if (b->byte_code_len <= 0) {
@@ -649,28 +647,8 @@ static void js_reg_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
                 res.uses_mapped_args = true;
         goto have_ir;
     }
-    atoms = (uint32_t *)rt->Malloc(((size_t)b->closure_var_count + 1) * sizeof(uint32_t));
-    if (!atoms)
-        goto done;
-    for (i = 0; i < b->closure_var_count; i++)
-        atoms[i] = b->closure_var[i].var_name;
-
-    memset(&in, 0, sizeof(in));
-    in.code = b->byte_code_buf;
-    in.len = (size_t)b->byte_code_len;
-    in.nargs = b->arg_count;
-    in.nlocals = b->var_count;
-    in.var_ref_atoms = atoms;
-    in.nvar_refs = (uint32_t)b->closure_var_count;
-    in.atom_length = JS_ATOM_length;
-    in.suspendable = b->func_kind != JS_FUNC_NORMAL;
-    if (!stack2reg(in, &f, &res))
-    {
-            if (res.op >= 0 && res.op < 512)
-                js_reg_stats.s2r_ops[res.op]++;
-            js_reg_stats.s2r_fail++;
-            goto done;
-        }
+    /* the code is the IR emitted by the compiler or read from serialized code */
+    goto done;
     have_ir:
     if (f.nregs > 60000)
         goto done;
@@ -806,7 +784,7 @@ static void js_reg_prepare2(JSContext *ctx, JSFunctionBytecode *b, IRFunc *pre)
     b->reg_state = JS_REG_READY;
  done:
     if (rt->reg_dump_ir && b->reg_state != JS_REG_READY)
-        jspal_printf(rt->pal, "--- conversion failed: %s (op %d, pc %u)\n", pre ? (f.error ? f.error : "direct IR rejected") : (res.error ? res.error : "?"), pre ? -1 : res.op, (unsigned)res.pc);
+        jspal_printf(rt->pal, "--- conversion failed: %s (op %d, pc %u)\n", f.error ? f.error : "direct IR rejected", -1, 0u);
     if (words)
         ir_free_words(al, words);
     if (kinds)
@@ -860,14 +838,6 @@ void JS_RegDumpStats(JSRuntime *rt)
         jspal_printf(pal, "regvm: direct dropped: %-32s %u\n", s.direct_why[i].why, s.direct_why[i].n);
     jspal_printf(pal, "regvm: calls that fell back to the stack VM=%llu\n",
                  (unsigned long long)s.calls_stack);
-    for (unsigned i = 0; i < 512; i++) {
-        const char *name = "?";
-        unsigned size;
-        if (!s.s2r_ops[i])
-            continue;
-        unsigned np, nq; s2r_op_info(i, &name, &size, &np, &nq);
-        jspal_printf(pal, "regvm: stack op blocking conversion %-24s %u\n", name, s.s2r_ops[i]);
-    }
     for (unsigned i = 0; i < 512; i++)
         if (s.pd_ops[i])
             jspal_printf(pal, "regvm: reg op not implemented %-24s %u\n",

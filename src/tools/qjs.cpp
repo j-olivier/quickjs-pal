@@ -499,7 +499,6 @@ int main(int argc, char **argv)
     } else {
         rt = JS_NewRuntime();
         if (rt && getenv("QJS_REGVM")) rt->reg_vm = atoi(getenv("QJS_REGVM"));
-    if (rt && getenv("QJS_DIRECT")) rt->direct = atoi(getenv("QJS_DIRECT"));
         if (rt && getenv("QJS_IRDUMP")) rt->reg_dump_ir = 1;
     }
     if (!rt) {
@@ -592,7 +591,6 @@ int main(int argc, char **argv)
             t[0] = clock();
             rt = JS_NewRuntime();
             if (rt && getenv("QJS_REGVM")) rt->reg_vm = atoi(getenv("QJS_REGVM"));
-    if (rt && getenv("QJS_DIRECT")) rt->direct = atoi(getenv("QJS_DIRECT"));
         if (rt && getenv("QJS_IRDUMP")) rt->reg_dump_ir = 1;
             t[1] = clock();
             ctx = rt->NewContext();

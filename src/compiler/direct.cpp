@@ -5453,12 +5453,7 @@ static bool d_params(DCtx *c, const JSParsePos *pstart, int arg_scope)
    functions, 2 = every strict function) */
 static bool js_direct_eligible(JSContext *ctx, JSFunctionDef *fd)
 {
-    JSRuntime *rt = ctx->rt;
     const char *why = NULL;
-    if (rt->direct == 0)
-        return false;
-    if (rt->direct == 1 && !(fd->js_mode & JS_MODE_TYPES))
-        return false;
     if (fd->is_eval && ((fd->func_kind != JS_FUNC_NORMAL && fd->func_kind != JS_FUNC_ASYNC) || (fd->eval_ret_idx < 0 && !fd->module)))
         why = "ineligible: eval code";
     else if (fd->func_type != JSParseFunctionEnum::JS_PARSE_FUNC_STATEMENT &&
